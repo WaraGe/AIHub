@@ -173,14 +173,32 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url(i))).addCategory(Intent.CATEGORY_BROWSABLE));
         }catch(ActivityNotFoundException|SecurityException e){toast("연결할 브라우저를 확인하세요");}
     }
+    void applyRule(String task){
+        if(num("auto")==0)return;
+        String ids=get("rule/"+task,"");
+        if(ids.isEmpty()){toast("저장한 조합이 없어 현재 선택을 유지해요");return;}
+        ArrayList<Integer> chosen=new ArrayList<>();
+        for(int i:agents(false))if(ids.contains(","+i+","))chosen.add(i);
+        if(chosen.isEmpty()){toast("등록한 AI가 없어졌어요");return;}
+        for(int i:agents(false))p.edit().putBoolean("sel"+i,chosen.contains(i)).apply();
+    }
+    String request(int i){
+        return instruction()+"작업 유형: "+get("task","자유 요청")+"\n역할: "+get("role"+i,"자유 역할")+"\n협업 방식: "+get("mode",modes[0])+"\n\n"+local("draft");
+    }
     void work(){
         root.addView(label("기존 구독 사용  ·  유료 API 호출 없음",14));
         button("프로젝트   ·   "+project(),()->{page=2;scroll=null;show();});
         String task=get("task","자유 요청");
         button("작업 유형   ·   "+task,()->{
             String[] options=get("tasks",defaults).split("\n+");
-            choose("작업 유형",options,j->{put("task",options[j]);show();});
+            choose("작업 유형",options,j->{put("task",options[j]);applyRule(options[j]);show();});
         });
+        button("AI 선택  ·  "+(num("auto")==1?"자동":"수동"),()->choose("작업 유형별 AI 조합",new String[]{"수동 선택","자동 선택 켜기","현재 조합을 이 유형에 저장","저장한 조합 지우기"},j->{
+            if(j<2){number("auto",j);applyRule(task);}
+            if(j==2){if(agents(true).isEmpty()){toast("AI를 선택하세요");return;}put("rule/"+task,","+android.text.TextUtils.join(",",agents(true))+",");toast("조합을 저장했어요");}
+            if(j==3)put("rule/"+task,"");
+            show();
+        }));
         int cols=getResources().getConfiguration().screenWidthDp>=700?3:2;
         LinearLayout line=null;int n=0;
         for(int i:agents(false)){
@@ -199,10 +217,21 @@ public class MainActivity extends Activity {
         prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);
         TextView send=action("요청 복사하고 AI 열기   ↗",()->{
             if(local("draft").trim().isEmpty()){toast("요청을 입력하세요");return;}
-            pick(true,i->open(i,instruction()+"작업 유형: "+task+"\n역할: "+get("role"+i,"자유 역할")+"\n협업 방식: "+get("mode",modes[0])+"\n\n"+local("draft")));
+            pick(true,i->open(i,request(i)));
         });
         send.setBackground(shape(accent,0));send.setTextColor(bg);cell(row(),send);
         button("☆  요청과 AI 구성 저장",()->edit("즐겨찾기 이름","",false,s->{record("star",s);return true;}));
+        button("PC 또는 다른 앱에 공유",()->{
+            if(local("draft").trim().isEmpty()){toast("요청을 입력하세요");return;}
+            pick(true,i->{
+                String text=request(i);
+                if(text.length()>60000){toast("공유할 내용을 줄여주세요");return;}
+                display(dialog("공유할 요청 확인").setMessage(text).setPositiveButton("공유 대상 선택",(d,j)->{
+                    Intent out=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
+                    startActivity(Intent.createChooser(out,"PC 연결 앱 또는 공유 대상"));
+                }).setNegativeButton("취소",null).create());
+            });
+        });
         button("AI 바로 열기",()->pick(false,i->open(i,null)));
         root.addView(label("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.",13));
         button("초안 삭제",()->confirm("현재 초안을 지울까요?",()->local("draft","")));
@@ -298,7 +327,8 @@ public class MainActivity extends Activity {
         for(int i:agents(false)){
             root.addView(label(name(i),20));
             button("역할   ·   "+get("role"+i,"자유 역할"),()->edit("AI 역할",get("role"+i,"자유 역할"),false,s->{put("role"+i,s);return true;}));
-            if(i==3||i==4||i>=6)button(url(i).isEmpty()?"연결 주소 등록":url(i),()->edit("HTTPS 주소",url(i),false,s->{if(!valid(s))return false;put("url"+i,s);return true;}));
+            button(url(i).isEmpty()?"연결 주소 등록":url(i),()->edit("HTTPS 주소",url(i),false,s->{if(!valid(s))return false;put("url"+i,s);return true;}));
+            if(!url(i).equals(i<6?links[i]:"")&&i<6)button("기본 주소 복원",()->{p.edit().remove("url"+i).apply();show();});
             if(i>=6)button("삭제",()->confirm(name(i)+" 삭제",()->p.edit().remove("name"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply()));
         }
     }
@@ -312,7 +342,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.3",14));
+        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.4",14));
     }
     void icon(int id){
         if(id==num("icon"))return;
