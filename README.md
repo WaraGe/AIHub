@@ -9,7 +9,7 @@
   AI마다 역할을 정하고, 답변을 비교하고, 다음 검토자에게 넘길 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.1/AIHub-0.2.1.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.1-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.3/AIHub-0.2.3.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -22,6 +22,28 @@
 Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releases/latest)의 APK를 설치하세요. 버전별 APK를 모두 설치할 필요는 없습니다.
 
 > 0.1.0 디버그판은 서명이 다릅니다. 필요한 초안을 별도로 복사한 뒤 기존 앱을 삭제하세요. 삭제하면 기기에 저장된 앱 데이터도 지워집니다. 0.1.1부터는 같은 인증서로 서명합니다.
+
+### 피클과 Meta Muse를 같은 프로젝트에서 사용하기
+
+[피클](https://play.google.com/store/apps/details?id=com.pickle.client)과 [Meta Muse](https://play.google.com/store/apps/details?id=com.facebook.aura)는 기본 앱 연결 대상입니다. 기존에 웹 주소를 등록했다면 **AI 관리 → 앱 연결 → 공식 앱으로 연결**로 바꾸세요. 다른 앱도 **설치된 앱 추가**에서 직접 연결할 수 있습니다.
+
+1. 작업에서 원하는 AI를 선택하고 요청을 작성하세요. **요청 복사하고 AI 열기**에서 대상 앱을 고릅니다.
+2. 미리보기에 표시된 앱 이름과 패키지를 확인하세요. **앱에 공유**는 Android에서 일반 텍스트를 받을 수 있다고 표시한 앱에만 나타납니다. 공유 화면이 원하는 입력창으로 연결되지 않으면 **복사 후 열기**를 사용하세요.
+3. 앱에서 답변 텍스트를 공유할 수 있다면 **AIHub → 답변 저장 등 → AI 답변으로 저장**을 고릅니다. 출처와 프로젝트를 확인하고 저장하세요. 공유 기능이 없다면 답변을 복사하고 AIHub의 **답변 입력**에 붙여넣으세요.
+4. 답변을 모아서 비교하거나 다음 검토자에게 전달하세요.
+
+AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않습니다. 연결 앱 목록은 기기 안에서만 사용합니다. Android 15 에뮬레이터에서 Pickle 항목에 별도 테스트 앱을 연결해 실행, 텍스트 수신, 응답 공유 및 저장을 확인했습니다. 실제 피클·Muse 앱 자체는 테스트하지 않았습니다. 실제 서비스의 공유 지원은 버전과 기기에 따라 다릅니다.
+
+### 검색·복원·비교
+
+| 하고 싶은 일 | 사용 방법 |
+| --- | --- |
+| 어디에 썼는지 모르는 문장 찾기 | 보관함 → 통합 검색 → 전체 검색 또는 현재 프로젝트. 결과를 열거나 현재 초안에 추가하세요. |
+| 편집 전 상태 남기기 | 보관함 → 복원 지점 → 현재 초안과 답변 저장. 복원 전에 유지할 답변은 따로 저장하세요. |
+| 반복 요청의 일부만 바꾸기 | 작업 → 템플릿 → 내 템플릿 → 템플릿 만들기. 예를 들어 **{{대상}}에게 {{말투}}로 설명해 줘. {{draft}}** 를 저장하세요. |
+| 서로 다른 답변을 함께 검토하기 | 답변 비교에 두 개 이상 붙여넣고 답변 나란히 보기 → 비교 → 종합 검토를 선택하세요. 검토 요청은 내용을 확인한 뒤 직접 전달합니다. |
+
+사용자 템플릿은 기기당 30개, 입력란은 템플릿당 8개까지입니다. 같은 이름의 입력란은 한 번만 채웁니다. {{draft}}를 생략하면 원문을 끝에 붙입니다. 검색 결과는 최대 100건이며 AIHub에 저장한 내용만 대상으로 합니다.
 
 ### 다른 앱에서 이어 쓰기
 
@@ -48,7 +70,7 @@ Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releas
 | 보관함 | 프로젝트별 지침과 초안 관리, 즐겨찾기 복원, 선택적 복사 기록 |
 | 설정 | 언어·테마·아이콘 선택, 위젯 설정, 설정 백업, 업데이트 확인 |
 
-ChatGPT, Gemini, Claude, Codex는 기본 주소가 있습니다. Muse와 Pickle은 사용자가 웹 주소를 직접 입력해야 합니다. PC 공유에는 Android 공유 메뉴에 등록된 연결 앱이 필요합니다.
+ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리에서 각 서비스에 설치된 앱을 연결할 수 있습니다. PC 공유에는 Android 공유 메뉴에 등록된 연결 앱이 필요합니다.
 
 ## Android 15에서 실행한 모습
 
@@ -56,7 +78,13 @@ ChatGPT, Gemini, Claude, Codex는 기본 주소가 있습니다. Muse와 Pickle�
 | :---: | :---: | :---: |
 | ![작업 화면](docs/tablet.png) | ![한국어 다크 모드](docs/korean.png) | ![설정](docs/settings.png) |
 
-[0.1.1에서 0.2.1로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52125011063)
+| 통합 검색 | 연결 대상 확인 | 답변 저장 결과 |
+| :---: | :---: | :---: |
+| ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
+
+위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
+
+[0.1.1에서 0.2.3으로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52126988744)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -74,7 +102,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 주소가 있습니다. Muse와 Pickle�
 
 앱은 유료 AI API를 호출하지 않습니다. 각 서비스의 계정과 이용 한도는 해당 서비스에서 관리합니다. 요청 전송과 답변 가져오기는 사용자가 직접 합니다.
 
-- 초안, 프로젝트 지침, 붙여넣은 답변은 앱 내부 저장소에 남습니다. 공유나 템플릿 적용 직전의 초안 한 개는 실행 취소용으로 기기에 저장되며 초안 삭제 시 함께 삭제됩니다. 복사 기록은 기본으로 꺼져 있습니다. 즐겨찾기와 기록은 프로젝트별로 각각 최근 20개까지 보관합니다.
+- 초안, 프로젝트 지침, 붙여넣은 답변은 앱 내부 저장소에 남습니다. 공유나 템플릿 적용 직전의 초안 한 개는 실행 취소용으로 기기에 저장되며 초안 삭제 시 함께 삭제됩니다. 복사 기록은 기본으로 꺼져 있습니다. 즐겨찾기와 기록은 프로젝트별로 각각 최근 20개까지 보관합니다. 복원 지점은 프로젝트마다 최근 10개를 보관하며 지점별로 초안과 AI 구성, 답변을 포함해 최대 25만 자입니다. 초안을 삭제해도 별도 저장한 복원 지점은 남습니다.
 - 복사한 요청은 Android 클립보드에 남을 수 있습니다. 비밀번호, API 키, 비공개 자료는 넣지 마세요.
 - 설정 백업에는 테마, 언어, 글꼴, 작업 유형만 포함합니다. 백업 JSON은 암호화되지 않습니다.
 - 업데이트 확인을 누르면 GitHub에 공개 릴리스 정보를 요청합니다. 설치 전 [릴리스의 SHA-256](https://github.com/WaraGe/AIHub/releases/latest)과 다운로드한 파일을 비교할 수 있습니다.
@@ -86,7 +114,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.2.1.apk
+apksigner verify --print-certs AIHub-0.2.3.apk
 ~~~
 
 서명 인증서 SHA-256
@@ -101,8 +129,16 @@ apksigner verify --print-certs AIHub-0.2.1.apk
 
 </details>
 
+## 사용자 요청을 반영한 기능
+
+- [ChatGPT 프로젝트 찾기](https://www.reddit.com/r/ChatGPTcomplaints/comments/1qlmk00/)와 [Open WebUI 폴더 검색](https://github.com/open-webui/open-webui/discussions/27710)을 참고해 프로젝트 단위 검색을 넣었습니다.
+- [NextChat 편집 이력 요청](https://github.com/ChatGPTNextWeb/NextChat/issues/6130)을 참고해 사용자가 직접 남기는 복원 지점을 만들었습니다.
+- [Open WebUI 입력란과 미리보기](https://github.com/open-webui/open-webui/discussions/5024), [다중 모델 비교](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/multi-model-chats.mdx)를 AIHub의 수동 전달 방식에 맞췄습니다.
+
 <a id="english"></a>
 ## English
+
+Connect an installed app from Services, then use Android text sharing or copy and open. Share replies back to AIHub and select their source manually.
 
 AIHub is an Android 9+ workspace for your existing AI subscriptions. Assign roles, save prompts by project, then copy a request into the service you choose. Paste replies back to compare them or request a second review. Share plain text to AIHub, preview it, and append it to your draft. Choose one of six prompt templates or turn an existing reply into a new draft. Export the current project as a text file from Library. AIHub does not call paid AI APIs or collect replies automatically.
 
