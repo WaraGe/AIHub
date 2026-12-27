@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     String[] links={"https://chatgpt.com/","https://gemini.google.com/","https://claude.ai/","","","https://chatgpt.com/codex"};
     boolean english;
     String[] themes,icons,tabs,modes;
-    String defaults;
+    String defaults,koTasks,enTasks;
     String tr(String ko,String en){return english?en:ko;}
     void strings(){
         english=num("language")==2||(num("language")==0&&!Locale.getDefault().getLanguage().equals("ko"));
@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     icons=new String[]{tr("오로라","Aurora"),tr("민트","Mint"),tr("라일락","Lilac"),tr("코랄","Coral"),tr("오션","Ocean"),tr("그래파이트","Graphite")};
     tabs=new String[]{tr("작업","Work"),tr("AI 관리","Services"),tr("보관함","Library"),tr("설정","Settings")};
     modes=new String[]{tr("개별 요청","Individual"),tr("동일 질문 비교","Compare"),tr("역할 분담","Divide roles"),tr("순차 검토","Review in order"),tr("자유 협업","Collaborate")};
-    defaults=tr("자유 요청\n코딩\n자료 조사\n문서 작성\n번역\n디자인\n데이터 분석\n오류 해결\n학습\n기획\n아이디어\n코드 검토\n일상 질문","Free request\nCoding\nResearch\nWriting\nTranslation\nDesign\nData analysis\nTroubleshooting\nLearning\nPlanning\nIdeas\nCode review\nEveryday");
+    koTasks="자유 요청\n코딩\n자료 조사\n문서 작성\n번역\n디자인\n데이터 분석\n오류 해결\n학습\n기획\n아이디어\n코드 검토\n일상 질문";enTasks="Free request\nCoding\nResearch\nWriting\nTranslation\nDesign\nData analysis\nTroubleshooting\nLearning\nPlanning\nIdeas\nCode review\nEveryday";defaults=tr(koTasks,enTasks);
     }
     String get(String k,String d){return p.getString(k,d);}
     void put(String k,String s){p.edit().putString(k,s).apply();}
@@ -43,16 +43,108 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         p=getSharedPreferences("hub",0);
         strings();
+        if(!p.contains("tasks")&&!p.contains("rules20")){
+            for(String en:enTasks.split("\n")){
+                String ko="rule/"+translatedToKo(en);
+                if(p.contains("rule/"+en)&&!p.contains(ko))put(ko,get("rule/"+en,""));
+            }
+            number("rules20",1);
+        }
         if(b!=null)page=b.getInt("page");
         show();
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
+        if(b==null)receive(getIntent());
+        else{exportKey=b.getString("export");incoming=b.getString("incoming");if(incoming!=null)preview();}
         if(b==null&&"com.ukbuild.aihub.OPEN".equals(getIntent().getAction())&&num("quick")>0){
             int id=num("quick")-1;
             if(agents(false).contains(id)&&valid(url(id)))open(id,null);
         }
     }
-    protected void onSaveInstanceState(Bundle b){save();b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onSaveInstanceState(Bundle b){save();b.putString("incoming",incoming);b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onPause(){save();super.onPause();}
+    String incoming;
+    String displayProject(){return project().equals("기본")?tr("기본","Default"):project();}
+    String role(int i){
+        String r=get("role"+i,"");
+        return r.isEmpty()||r.equals("Flexible")||r.equals("자유 역할")?tr("자유 역할","Flexible"):r;
+    }
+    String translated(String value,String ko,String en){
+        String[] k=ko.split("\n"),e=en.split("\n");
+        for(int i=0;i<k.length;i++)if(value.equals(k[i])||value.equals(e[i]))return english?e[i]:k[i];
+        return value;
+    }
+    String mode(){return translated(get("mode",modes[0]),"개별 요청\n동일 질문 비교\n역할 분담\n순차 검토\n자유 협업","Individual\nCompare\nDivide roles\nReview in order\nCollaborate");}
+    String task(){
+        String v=get("task",tr("자유 요청","Free request"));
+        return p.contains("tasks")?v:translated(v,koTasks,enTasks);
+    }
+    String ruleKey(String task){
+        return "rule/"+(p.contains("tasks")?task:translatedToKo(task));
+    }
+    String translatedToKo(String value){
+        String[] k=koTasks.split("\n"),e=enTasks.split("\n");
+        for(int i=0;i<e.length;i++)if(e[i].equals(value))return k[i];
+        return value;
+    }
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);save();setIntent(intent);receive(intent);
+    }
+    void receive(Intent intent){
+        if(!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType()))return;
+        try{
+            CharSequence raw=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
+                toast(tr("비어 있거나 5만 자를 넘는 글입니다","Empty or over 50,000 characters"));return;
+            }
+            incoming=raw.toString();preview();
+        }catch(RuntimeException ex){toast(tr("공유 내용을 읽을 수 없습니다","Unable to read shared text"));}
+    }
+    void preview(){
+        String value=incoming;
+        if(value==null)return;
+        String sample=value.length()>700?value.substring(0,700)+"…":value;
+        AlertDialog.Builder b=dialog(tr("공유받은 글","Shared text")+" · "+displayProject())
+            .setMessage(sample).setNegativeButton(tr("취소","Cancel"),null)
+            .setPositiveButton(tr("초안에 추가","Append"),(d,i)->changeDraft(local("draft").isEmpty()?value:local("draft")+"\n\n"+value));
+        if(!local("draft").isEmpty())b.setNeutralButton(tr("교체","Replace"),(d,i)->changeDraft(value));
+        AlertDialog dialog=b.create();
+        dialog.setOnDismissListener(d->{if(incoming==value)incoming=null;});
+        display(dialog);
+    }
+    void changeDraft(String next){
+        if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
+        if(!local("draft").isEmpty())local("undo",local("draft"));
+        else p.edit().remove(key("undo")).apply();
+        local("draft",next);page=0;scroll=null;show();
+    }
+    void copyOnly(int id){
+        String s=request(id);
+        if(s.length()>60000){toast(tr("요청을 줄여주세요","Shorten the request"));return;}
+        ClipData clip=ClipData.newPlainText("AIHub",s);
+        PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
+        clip.getDescription().setExtras(extras);
+        getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+        toast(tr("요청을 복사했습니다","Request copied"));
+    }
+    String exportKey;
+    void exportProject(){
+        exportKey=key("");
+        Intent out=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain")
+            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"AIHub.txt");
+        try{startActivityForResult(out,72);}
+        catch(ActivityNotFoundException e){toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+    }
+    void writeProject(Uri uri){
+        if(!key("").equals(exportKey)){toast(tr("프로젝트를 다시 선택하세요","Select the project again"));return;}
+        StringBuilder text=new StringBuilder(displayProject()).append("\n\n").append(instruction()).append(local("draft"));
+        for(int i:agents(false))if(!local("answer"+i).isEmpty())text.append("\n\n").append(name(i)).append("\n").append(local("answer"+i));
+        new Thread(()->{
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                out.write(text.toString().getBytes("UTF-8"));
+            }catch(Exception e){runOnUiThread(()->toast(tr("저장 실패","Save failed")));return;}
+            runOnUiThread(()->toast(tr("내보냈습니다","Exported")));
+        }).start();
+    }
     void save(){if(prompt!=null)local("draft",prompt.getText().toString());}
     GradientDrawable shape(int color,int stroke){
         GradientDrawable d=new GradientDrawable();
@@ -193,7 +285,7 @@ public class MainActivity extends Activity {
     }
     void applyRule(String task){
         if(num("auto")==0)return;
-        String ids=get("rule/"+task,"");
+        String ids=get(ruleKey(task),"");
         if(ids.isEmpty()){toast(tr("저장한 조합이 없어 현재 선택을 유지해요","No saved group. Keeping current selection"));return;}
         ArrayList<Integer> chosen=new ArrayList<>();
         for(int i:agents(false))if(ids.contains(","+i+","))chosen.add(i);
@@ -201,11 +293,11 @@ public class MainActivity extends Activity {
         for(int i:agents(false))p.edit().putBoolean("sel"+i,chosen.contains(i)).apply();
     }
     String request(int i){
-        return instruction()+tr("작업 유형: ","Task: ")+get("task",tr("자유 요청","Free request"))+tr("\n역할: ","\nRole: ")+get("role"+i,tr("자유 역할","Flexible"))+tr("\n협업 방식: ","\nMode: ")+get("mode",modes[0])+"\n\n"+local("draft");
+        return instruction()+tr("작업 유형: ","Task: ")+task()+tr("\n역할: ","\nRole: ")+role(i)+tr("\n협업 방식: ","\nMode: ")+mode()+"\n\n"+local("draft");
     }
     void work(){
         root.addView(label(tr("기존 구독 사용  ·  유료 API 호출 없음","Existing subscriptions  ·  No API calls"),14));
-        button(tr("프로젝트   ·   ","Project   ·   ")+project(),()->{page=2;scroll=null;show();});
+        button(tr("프로젝트   ·   ","Project   ·   ")+displayProject(),()->{page=2;scroll=null;show();});
         boolean split=getResources().getConfiguration().screenWidthDp>=760;
         LinearLayout base=root;
         LinearLayout pair=null;
@@ -215,15 +307,15 @@ public class MainActivity extends Activity {
             cell(pair,root);
         }
 
-        String task=get("task",tr("자유 요청","Free request"));
+        String task=task();
         button(tr("작업 유형   ·   ","Task   ·   ")+task,()->{
             String[] options=get("tasks",defaults).split("\n+");
             choose(tr("작업 유형","Task"),options,j->{put("task",options[j]);applyRule(options[j]);show();});
         });
         button(tr("AI 선택  ·  ","AI selection  ·  ")+(num("auto")==1?tr("자동","Auto"):tr("수동","Manual")),()->choose(tr("작업 유형별 AI 조합","Services for this task"),new String[]{tr("수동 선택","Manual selection"),tr("자동 선택 켜기","Enable automatic selection"),tr("현재 조합을 이 유형에 저장","Save selection for this task"),tr("저장한 조합 지우기","Forget selection")},j->{
             if(j<2){number("auto",j);applyRule(task);}
-            if(j==2){if(agents(true).isEmpty()){toast(tr("AI를 선택하세요","Choose an AI"));return;}put("rule/"+task,","+android.text.TextUtils.join(",",agents(true))+",");toast(tr("조합을 저장했어요","Selection saved"));}
-            if(j==3)put("rule/"+task,"");
+            if(j==2){if(agents(true).isEmpty()){toast(tr("AI를 선택하세요","Choose an AI"));return;}put(ruleKey(task),","+android.text.TextUtils.join(",",agents(true))+",");toast(tr("조합을 저장했어요","Selection saved"));}
+            if(j==3)put(ruleKey(task),"");
             show();
         }));
         int cols=getResources().getConfiguration().screenWidthDp>=1100?3:2;
@@ -231,14 +323,14 @@ public class MainActivity extends Activity {
         for(int i:agents(false)){
             if(n++%cols==0)line=row();
             boolean active=selected(i);
-            TextView t=action((active?"✓  ":"")+name(i)+"\n"+(valid(url(i))?get("role"+i,tr("자유 역할","Flexible")):tr("주소 설정 필요","Set address")),()->{
+            TextView t=action((active?"✓  ":"")+name(i)+"\n"+(valid(url(i))?role(i):tr("주소 설정 필요","Set address")),()->{
                 p.edit().putBoolean("sel"+i,!active).apply();show();
             });
             t.setMinHeight(dp(90));t.setBackground(shape(active?(dark?0xff20233b:0xffeef0ff):card,active?accent:0));
             t.setTextColor(active?accent:fg);t.setSelected(active);
             t.setOnLongClickListener(v->{open(i,null);return true;});cell(line,t);
         }
-        button(tr("협업 방식   ·   ","Mode   ·   ")+get("mode",modes[0]),()->choose(tr("수동 전달 방식","Manual handoff"),modes,i->{put("mode",modes[i]);show();}));
+        button(tr("협업 방식   ·   ","Mode   ·   ")+mode(),()->choose(tr("수동 전달 방식","Manual handoff"),modes,i->{put("mode",modes[i]);show();}));
         if(split){
             root=new LinearLayout(this);root.setOrientation(1);
             cell(pair,root);
@@ -252,6 +344,14 @@ public class MainActivity extends Activity {
             pick(true,i->open(i,request(i)));
         });
         send.setBackground(shape(accent,0));send.setTextColor(bg);cell(row(),send);
+        LinearLayout shortcuts=row();
+        cell(shortcuts,action(tr("요청만 복사","Copy only"),()->{
+            if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
+            pick(true,this::copyOnly);
+        }));
+        if(!local("undo").isEmpty())cell(shortcuts,action(tr("실행 취소","Undo"),()->{
+            local("draft",local("undo"));p.edit().remove(key("undo")).apply();show();
+        }));
         button(tr("☆  요청과 AI 구성 저장","☆ Save prompt and services"),()->edit(tr("즐겨찾기 이름","Favorite name"),"",false,s->{record("star",s);return true;}));
         button(tr("PC 또는 다른 앱에 공유","Share with PC or another app"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
@@ -267,7 +367,7 @@ public class MainActivity extends Activity {
         button(tr("AI 바로 열기","Open AI"),()->pick(false,i->open(i,null)));
         root.addView(label(tr("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.","Paste and send manually. Drafts stay on this device."),13));
         review();
-        button(tr("초안 삭제","Clear draft"),()->confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->local("draft","")));
+        button(tr("초안 삭제","Clear draft"),()->confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->p.edit().remove(key("draft")).remove(key("undo")).apply()));
         root=base;
     }
     String project(){return get("project","기본");}
@@ -284,8 +384,8 @@ public class MainActivity extends Activity {
     String snapshot(){
         org.json.JSONObject data=new org.json.JSONObject();
         try{
-            data.put("text",local("draft")).put("task",get("task",tr("자유 요청","Free request"))).put("mode",get("mode",modes[0]));
-            for(int i:agents(true))data.put("ai"+i,get("role"+i,tr("자유 역할","Flexible")));
+            data.put("text",local("draft")).put("task",task()).put("mode",mode());
+            for(int i:agents(true))data.put("ai"+i,role(i));
         }catch(org.json.JSONException ignored){}
         return data.toString();
     }
@@ -345,7 +445,7 @@ public class MainActivity extends Activity {
         }
     }
     void projects(){
-        button(tr("프로젝트   ·   ","Project   ·   ")+project(),()->{
+        button(tr("프로젝트   ·   ","Project   ·   ")+displayProject(),()->{
             String[] a=get("projects","기본").split("\n");
             choose(tr("프로젝트 전환","Switch project"),a,i->selectProject(a[i]));
         });
@@ -367,6 +467,7 @@ public class MainActivity extends Activity {
         }));
         button(tr("복사 기록 보관   ·   ","Save history   ·   ")+(num("history")==1?tr("켬","On"):tr("끔","Off")),()->{number("history",1-num("history"));show();});
         root.addView(label(tr("각 목록은 최근 20개까지 이 기기에 보관합니다.","Up to 20 entries per list on this device."),13));
+        button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),()->display(dialog(tr("일반 텍스트 파일로 저장할까요?","Save as plain text?")).setPositiveButton(tr("저장","Save"),(d,i)->exportProject()).setNegativeButton(tr("취소","Cancel"),null).create()));
         archive("star",tr("즐겨찾기","Favorites"));archive("recent",tr("복사 기록","History"));
     }
     void manage(){
@@ -382,11 +483,11 @@ public class MainActivity extends Activity {
         }));
         button(tr("작업 유형 편집","Edit tasks"),()->edit(tr("한 줄에 한 가지씩 입력","One per line"),get("tasks",defaults),true,s->{
             String[] a=s.split("\n+");for(String t:a)if(t.trim().isEmpty())return false;
-            put("tasks",s);if(!Arrays.asList(a).contains(get("task",tr("자유 요청","Free request"))))put("task",a[0]);return true;
+            put("tasks",s);if(!Arrays.asList(a).contains(task()))put("task",a[0]);return true;
         }));
         for(int i:agents(false)){
             root.addView(label(name(i),20));
-            button(tr("역할   ·   ","Role   ·   ")+get("role"+i,tr("자유 역할","Flexible")),()->edit(tr("AI 역할","AI role"),get("role"+i,tr("자유 역할","Flexible")),false,s->{put("role"+i,s);return true;}));
+            button(tr("역할   ·   ","Role   ·   ")+role(i),()->edit(tr("AI 역할","AI role"),role(i),false,s->{put("role"+i,s);return true;}));
             button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;put("url"+i,s);return true;}));
             if(!url(i).equals(i<6?links[i]:"")&&i<6)button(tr("기본 주소 복원","Restore default"),()->{p.edit().remove("url"+i).apply();show();});
             if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
@@ -438,8 +539,9 @@ public class MainActivity extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(result!=RESULT_OK||data==null||data.getData()==null||(code!=70&&code!=71))return;
+        if(result!=RESULT_OK||data==null||data.getData()==null||(code!=70&&code!=71&&code!=72))return;
         Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
+        if(code==72){writeProject(uri);return;}
         String[] fields={"theme","font","language"};
         try{
             if(code==70){
@@ -471,7 +573,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.1.9",19));
+        root.addView(label("AIHub  ·  0.2.0",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         button("GitHub Releases",this::releasePage);
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
@@ -502,7 +604,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.9","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.0","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;

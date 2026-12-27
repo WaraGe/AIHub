@@ -1,9 +1,7 @@
 name: Android device checks
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['dist/*.apk', 'checks/device.py', '.github/workflows/device.yml']
+  workflow_call:
 permissions:
   contents: read
 jobs:

@@ -8,7 +8,12 @@ permissions:
   contents: write
 concurrency: publish-aihub
 jobs:
+  verify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/device.yml
   release:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
