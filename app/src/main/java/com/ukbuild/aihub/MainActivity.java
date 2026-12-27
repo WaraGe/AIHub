@@ -370,7 +370,87 @@ public class MainActivity extends Activity {
             if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->p.edit().remove("name"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply()));
         }
     }
+    static final String REPO="https://github.com/WaraGe/AIHub/releases/latest";
+    void updates(){
+        toast(tr("버전 확인 중","Checking version"));
+        new Thread(()->{
+            javax.net.ssl.HttpsURLConnection c=null;
+            try{
+                c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.github.com/repos/WaraGe/AIHub/releases/latest").openConnection();
+                c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("User-Agent","AIHub-Android");
+                if(c.getResponseCode()!=200)throw new java.io.IOException();
+                StringBuilder data=new StringBuilder();
+                try(java.io.Reader r=new java.io.InputStreamReader(c.getInputStream(),"UTF-8")){
+                    char[] buf=new char[4096];int count;
+                    while((count=r.read(buf))!=-1){data.append(buf,0,count);if(data.length()>250000)throw new java.io.IOException();}
+                }
+                String remote=new org.json.JSONObject(data.toString()).getString("tag_name");
+                String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+                boolean newer=Version.compare(remote,current)>0;
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed())return;
+                    if(!newer){toast(tr("현재 버전이 최신입니다","Up to date"));return;}
+                    display(dialog("AIHub "+remote).setMessage(current+" → "+remote)
+                        .setPositiveButton(tr("업데이트","Update"),(d,i)->releasePage())
+                        .setNegativeButton(tr("나중에","Later"),null).create());
+                });
+            }catch(Exception e){runOnUiThread(()->toast(tr("확인 실패 · GitHub에서 직접 확인하세요","Check failed. See GitHub.")));}
+            finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
+    void releasePage(){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(REPO)));}
+        catch(ActivityNotFoundException e){toast(tr("브라우저가 필요합니다","Browser required"));}
+    }
+    void backup(boolean write){
+        Intent i=new Intent(write?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+                .setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
+        if(write)i.putExtra(Intent.EXTRA_TITLE,"AIHub-settings.json");
+        try{startActivityForResult(i,write?70:71);}
+        catch(ActivityNotFoundException ex){toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+    }
+    protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(result!=RESULT_OK||data==null||data.getData()==null||(code!=70&&code!=71))return;
+        Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
+        String[] fields={"theme","font","language"};
+        try{
+            if(code==70){
+                org.json.JSONObject j=new org.json.JSONObject().put("AIHub",1).put("tasks",get("tasks",defaults));
+                for(String k:fields)j.put(k,num(k));
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    out.write(j.toString().getBytes("UTF-8"));
+                }
+                toast(tr("저장했습니다","Saved"));
+            }else{
+                StringBuilder s=new StringBuilder();
+                try(java.io.Reader reader=new java.io.InputStreamReader(getContentResolver().openInputStream(uri),"UTF-8")){
+                    char[] buf=new char[2048];int n;
+                    while((n=reader.read(buf))!=-1){s.append(buf,0,n);if(s.length()>350000)throw new java.io.IOException();}
+                }
+                org.json.JSONObject j=new org.json.JSONObject(s.toString());
+                String tasks=j.getString("tasks");
+                if(j.getInt("AIHub")!=1||tasks.trim().isEmpty()||tasks.length()>50000)throw new IllegalArgumentException();
+                SharedPreferences.Editor editor=p.edit();
+                for(String k:fields){
+                    int i=j.getInt(k);if(i<0||i>2)throw new IllegalArgumentException();
+                    editor.putInt(k,i);
+                }
+                display(dialog(tr("테마, 언어, 글꼴, 작업 유형을 교체할까요?","Replace theme, language, font and tasks?"))
+                    .setPositiveButton(tr("복원","Restore"),(d,i)->{
+                        editor.putString("tasks",tasks).putString("task",tasks.split("\n")[0]).apply();strings();show();
+                    }).setNegativeButton(tr("취소","Cancel"),null).create());
+            }
+        }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
+    }
     void settings(){
+        button(tr("업데이트 확인","Check for updates"),this::updates);
+        button("GitHub Releases",this::releasePage);
+        root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
+        LinearLayout tools=row();
+        cell(tools,action(tr("설정 백업","Back up"),()->backup(true)));
+        cell(tools,action(tr("설정 복원","Restore"),()->backup(false)));
         String[] languages={"System","한국어","English"};
         button("언어 / Language   ·   "+languages[num("language")],()->choose("Language",languages,i->{number("language",i);strings();show();}));
         String[] fonts={"System","Serif","Mono"};
@@ -394,7 +474,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.6","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.7","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
