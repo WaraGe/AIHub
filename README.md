@@ -9,7 +9,7 @@
   AI마다 역할을 정하고, 답변을 비교하고, 다음 검토자에게 넘길 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.1.9/AIHub-0.1.9.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.1.9-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.1/AIHub-0.2.1.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.1-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -22,6 +22,17 @@
 Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releases/latest)의 APK를 설치하세요. 버전별 APK를 모두 설치할 필요는 없습니다.
 
 > 0.1.0 디버그판은 서명이 다릅니다. 필요한 초안을 별도로 복사한 뒤 기존 앱을 삭제하세요. 삭제하면 기기에 저장된 앱 데이터도 지워집니다. 0.1.1부터는 같은 인증서로 서명합니다.
+
+### 다른 앱에서 이어 쓰기
+
+브라우저나 메신저에서 글을 선택한 뒤 **공유 → AIHub**를 누르세요. 미리보기에 표시된 프로젝트를 확인하고 **초안에 추가** 또는 **교체**를 선택하세요. 기존 글이 있었다면 **실행 취소**로 이전 초안을 복구할 수 있습니다.
+
+- **요청만 복사**를 누르면 서비스 창을 열지 않고 역할과 지침이 포함된 요청을 복사합니다.
+- **보관함 → 지침·초안·답변 내보내기**에서 현재 프로젝트를 일반 텍스트 파일로 저장할 수 있습니다. 계정과 설정은 포함되지 않습니다.
+
+### 템플릿으로 시작하기
+
+텍스트를 붙여넣고 **템플릿**을 누르세요. 핵심 요약, 사실 확인, 코드 검토, 비교와 추천, 문장 다듬기, 문제 해결 중 하나를 고르면 요청 문구를 미리 볼 수 있습니다. **앞에 넣기**는 원문을 그대로 둔 채 지시문을 덧붙입니다. AI 답변을 다음 요청의 출발점으로 쓰려면 **초안으로**를 누르세요.
 
 ### 예시로 시작하는 코드 검토
 
@@ -41,11 +52,11 @@ ChatGPT, Gemini, Claude, Codex는 기본 주소가 있습니다. Muse와 Pickle�
 
 ## Android 15에서 실행한 모습
 
-| 태블릿 라이트 | 태블릿 다크 | 설정 |
+| 태블릿 라이트 | 한국어 다크 | 설정 |
 | :---: | :---: | :---: |
-| ![작업 화면](docs/tablet.png) | ![다크 모드](docs/dark.png) | ![설정](docs/settings.png) |
+| ![작업 화면](docs/tablet.png) | ![한국어 다크 모드](docs/korean.png) | ![설정](docs/settings.png) |
 
-[0.1.1에서 0.1.9로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52123257570)
+[0.1.1에서 0.2.1로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52125011063)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -63,7 +74,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 주소가 있습니다. Muse와 Pickle�
 
 앱은 유료 AI API를 호출하지 않습니다. 각 서비스의 계정과 이용 한도는 해당 서비스에서 관리합니다. 요청 전송과 답변 가져오기는 사용자가 직접 합니다.
 
-- 초안, 프로젝트 지침, 붙여넣은 답변은 앱 내부 저장소에 남습니다. 복사 기록은 기본으로 꺼져 있습니다. 즐겨찾기와 기록은 프로젝트별로 각각 최근 20개까지 보관합니다.
+- 초안, 프로젝트 지침, 붙여넣은 답변은 앱 내부 저장소에 남습니다. 공유나 템플릿 적용 직전의 초안 한 개는 실행 취소용으로 기기에 저장되며 초안 삭제 시 함께 삭제됩니다. 복사 기록은 기본으로 꺼져 있습니다. 즐겨찾기와 기록은 프로젝트별로 각각 최근 20개까지 보관합니다.
 - 복사한 요청은 Android 클립보드에 남을 수 있습니다. 비밀번호, API 키, 비공개 자료는 넣지 마세요.
 - 설정 백업에는 테마, 언어, 글꼴, 작업 유형만 포함합니다. 백업 JSON은 암호화되지 않습니다.
 - 업데이트 확인을 누르면 GitHub에 공개 릴리스 정보를 요청합니다. 설치 전 [릴리스의 SHA-256](https://github.com/WaraGe/AIHub/releases/latest)과 다운로드한 파일을 비교할 수 있습니다.
@@ -75,7 +86,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.1.9.apk
+apksigner verify --print-certs AIHub-0.2.1.apk
 ~~~
 
 서명 인증서 SHA-256
@@ -84,15 +95,15 @@ apksigner verify --print-certs AIHub-0.1.9.apk
 652c1c170f8e5c55fc3121a434527c974385e149442ff144015a817728bd411e
 ~~~
 
-소스 변경 시 서명 전 APK를 빌드합니다. 별도로 서명한 APK가 dist에 추가되면 인증서, 패키지 이름, 버전을 확인하고 GitHub Releases에 게시합니다. 개인키는 저장소에 포함하지 않습니다.
+소스 변경 시 서명 전 APK를 빌드합니다. 별도로 서명한 APK가 dist에 추가되면 Android 15 설치·실행 테스트를 거쳐 인증서, 패키지 이름, 버전을 확인하고 GitHub Releases에 게시합니다. 개인키는 저장소에 포함하지 않습니다.
 
-[빌드 및 기기 테스트](https://github.com/WaraGe/AIHub/actions) · [버전별 변경 내역](notes)
+[빌드 및 기기 테스트](https://github.com/WaraGe/AIHub/actions) · [버전별 변경 내역](notes) · [참고 자료](docs/SOURCES.md)
 
 </details>
 
 <a id="english"></a>
 ## English
 
-AIHub is an Android 9+ workspace for your existing AI subscriptions. Assign roles, save prompts by project, then copy a request into the service you choose. Paste replies back to compare them or request a second review. AIHub does not call paid AI APIs or collect replies automatically.
+AIHub is an Android 9+ workspace for your existing AI subscriptions. Assign roles, save prompts by project, then copy a request into the service you choose. Paste replies back to compare them or request a second review. Share plain text to AIHub, preview it, and append it to your draft. Choose one of six prompt templates or turn an existing reply into a new draft. Export the current project as a text file from Library. AIHub does not call paid AI APIs or collect replies automatically.
 
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
