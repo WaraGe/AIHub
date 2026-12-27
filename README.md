@@ -13,7 +13,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.3/AIHub-0.2.3.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.4/AIHub-0.2.4.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -38,6 +38,14 @@ Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releas
 
 AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않습니다. 연결 앱 목록은 기기 안에서만 사용합니다. Android 15 에뮬레이터에서 Pickle 항목에 별도 테스트 앱을 연결해 실행, 텍스트 수신, 응답 공유 및 저장을 확인했습니다. 실제 피클·Muse 앱 자체는 테스트하지 않았습니다. 실제 서비스의 공유 지원은 버전과 기기에 따라 다릅니다.
 
+### 앱이 요청을 받지 않을 때
+
+**AI 관리 → Pickle 또는 Muse 앱 연결 → 연결 확인**에서 패키지 이름과 텍스트 수신 등록 상태를 확인하세요. **테스트 문장**을 선택하면 실제 프로젝트 내용을 쓰지 않고 전달 경로를 확인할 수 있습니다. 수신 등록은 앱에서 특정 채팅창이 열린다는 보장이 아닙니다.
+
+- 공유 메뉴가 없다면 글자를 길게 선택한 뒤 더보기에서 AIHub를 찾으세요. 텍스트 처리 메뉴를 지원하는 앱에서 사용할 수 있습니다.
+- 답변을 복사한 경우 **작업 → 붙여넣기 → 답변 저장 등 → AI 답변으로 저장**을 선택하세요. 버튼을 누를 때만 클립보드를 읽습니다.
+- 같은 프로젝트에서 30분 이내에 요청한 마지막 AI를 출처 목록 맨 위에 표시합니다. 앱이 다시 시작되면 표시가 초기화됩니다. 실제 출처는 직접 확인하세요.
+
 ### 검색·복원·비교
 
 | 하고 싶은 일 | 사용 방법 |
@@ -51,7 +59,7 @@ AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않�
 
 ### 다른 앱에서 이어 쓰기
 
-브라우저나 메신저에서 글을 선택한 뒤 **공유 → AIHub**를 누르세요. 미리보기에 표시된 프로젝트를 확인하고 **초안에 추가** 또는 **교체**를 선택하세요. 기존 글이 있었다면 **실행 취소**로 이전 초안을 복구할 수 있습니다.
+브라우저나 메신저에서 글을 선택한 뒤 **공유 → AIHub**를 누르세요. 미리보기에 표시된 프로젝트를 확인하고 **초안에 추가** 또는 **답변 저장 등 → 초안 교체**를 선택하세요. 기존 글이 있었다면 **실행 취소**로 이전 초안을 복구할 수 있습니다.
 
 - **요청만 복사**를 누르면 서비스 창을 열지 않고 역할과 지침이 포함된 요청을 복사합니다.
 - **보관함 → 지침·초안·답변 내보내기**에서 현재 프로젝트를 일반 텍스트 파일로 저장할 수 있습니다. 계정과 설정은 포함되지 않습니다.
@@ -85,7 +93,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[0.1.1에서 0.2.3으로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52126988744)
+[0.1.1에서 0.2.4으로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52130356148)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -115,7 +123,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.2.3.apk
+apksigner verify --print-certs AIHub-0.2.4.apk
 ~~~
 
 서명 인증서 SHA-256
