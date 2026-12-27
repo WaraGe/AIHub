@@ -2,11 +2,11 @@
   <img src="docs/hero.svg" alt="AIHub — One prompt. Your choice of AI." width="100%">
 </p>
 
-<h3 align="center">한 번 쓴 요청을 여러 AI와 함께 다듬으세요.</h3>
+<h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
 
 <p align="center">
-  기존 구독으로 작업을 이어가는 Android 앱입니다.<br>
-  AI마다 역할을 정하고, 답변을 비교하고, 다음 검토자에게 넘길 수 있습니다.
+  AIHub는 요청과 답변을 프로젝트별로 정리하는 Android 앱입니다.<br>
+  AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
   <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.3/AIHub-0.2.3.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
@@ -56,12 +56,9 @@ AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않�
 
 텍스트를 붙여넣고 **템플릿**을 누르세요. 핵심 요약, 사실 확인, 코드 검토, 비교와 추천, 문장 다듬기, 문제 해결 중 하나를 고르면 요청 문구를 미리 볼 수 있습니다. **앞에 넣기**는 원문을 그대로 둔 채 지시문을 덧붙입니다. AI 답변을 다음 요청의 출발점으로 쓰려면 **초안으로**를 누르세요.
 
-### 예시로 시작하는 코드 검토
+### 코드 검토 예시
 
-1. **AI 관리**에서 ChatGPT에는 구현, Claude에는 코드 검토 역할을 지정합니다.
-2. **작업**에서 두 AI를 선택하고 요청을 입력합니다. 자주 쓰는 조합은 작업 유형별로 저장할 수 있습니다.
-3. **요청 복사하고 AI 열기**로 첫 서비스를 선택합니다. 열린 서비스에서 내용을 확인하고 직접 붙여넣어 전송합니다.
-4. 첫 답변을 **답변 비교**에 붙여넣습니다. **다음 AI 검토**를 누르면 원래 요청과 첫 답변을 함께 넘길 수 있습니다.
+**AI 관리**에서 ChatGPT에 구현을, Claude에 코드 검토를 맡깁니다. ChatGPT의 답변을 **답변 비교**에 붙여넣고 **다음 AI 검토**를 누르면 원래 요청과 코드를 함께 전달할 수 있습니다.
 
 | 탭 | 할 수 있는 일 |
 | --- | --- |
@@ -129,11 +126,14 @@ apksigner verify --print-certs AIHub-0.2.3.apk
 
 </details>
 
-## 사용자 요청을 반영한 기능
+<details>
+<summary>기능 설계에 참고한 사용자 의견</summary>
 
 - [ChatGPT 프로젝트 찾기](https://www.reddit.com/r/ChatGPTcomplaints/comments/1qlmk00/)와 [Open WebUI 폴더 검색](https://github.com/open-webui/open-webui/discussions/27710)을 참고해 프로젝트 단위 검색을 넣었습니다.
 - [NextChat 편집 이력 요청](https://github.com/ChatGPTNextWeb/NextChat/issues/6130)을 참고해 사용자가 직접 남기는 복원 지점을 만들었습니다.
 - [Open WebUI 입력란과 미리보기](https://github.com/open-webui/open-webui/discussions/5024), [다중 모델 비교](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/multi-model-chats.mdx)를 AIHub의 수동 전달 방식에 맞췄습니다.
+
+</details>
 
 <a id="english"></a>
 ## English
