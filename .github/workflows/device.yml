@@ -1,0 +1,33 @@
+name: Android device checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['dist/*.apk', 'checks/device.py', '.github/workflows/device.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    timeout-minutes: 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: python3 checks/device.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-evidence
+          path: evidence/

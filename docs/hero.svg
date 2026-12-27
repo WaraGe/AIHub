@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 375" font-family="Arial,sans-serif">
+<defs><radialGradient id="sky" cx="80%" cy="45%" r="68%"><stop stop-color="#4646A5"/><stop offset="1" stop-color="#101124"/></radialGradient></defs>
+<rect width="1200" height="375" rx="36" fill="url(#sky)"/>
+<g fill="none" stroke="#C6F8FF" stroke-opacity=".28" transform="translate(935 188) rotate(-32)">
+<ellipse rx="274" ry="118"/><ellipse rx="315" ry="148"/><ellipse rx="360" ry="184"/>
+<circle cx="274" r="8" fill="#72f5ea"/><circle cx="-315" r="5" fill="#fff"/></g>
+<g transform="translate(830,83) scale(1.94)"><defs><linearGradient id="g0" x2="1" y2="1"><stop stop-color="#141538"/><stop offset="1" stop-color="#353390"/></linearGradient></defs><path fill="url(#g0)" d="M26,2 H82 Q106,2 106,26 V82 Q106,106 82,106 H26 Q2,106 2,82 V26 Q2,2 26,2"/><path d="M25,77 L46,32 Q51,21 56,32 L77,77" stroke="white" stroke-linecap="round" stroke-width="10" fill="none"/><path fill="#72F5EA" d="M51,47 Q54,63 70,66 Q54,69 51,85 Q48,69 32,66 Q48,63 51,47 M79,18 Q81,28 91,30 Q81,32 79,42 Q77,32 67,30 Q77,28 79,18"/></g>
+<text x="77" y="91" fill="#77F4E8" font-size="21" letter-spacing="5">ANDROID  /  WORKSPACE</text>
+<text x="70" y="220" font-weight="bold" font-size="120" fill="white" letter-spacing="-6">AIHub</text>
+<text x="77" y="291" font-size="33" fill="#DDDEFF">One prompt. Your choice of AI.</text>
+</svg>
