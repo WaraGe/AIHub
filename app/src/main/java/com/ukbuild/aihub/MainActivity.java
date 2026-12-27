@@ -45,12 +45,13 @@ public class MainActivity extends Activity {
         strings();
         if(b!=null)page=b.getInt("page");
         show();
+        if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(b==null&&"com.ukbuild.aihub.OPEN".equals(getIntent().getAction())&&num("quick")>0){
             int id=num("quick")-1;
             if(agents(false).contains(id)&&valid(url(id)))open(id,null);
         }
     }
-    protected void onSaveInstanceState(Bundle b){save();b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onSaveInstanceState(Bundle b){save();b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onPause(){save();super.onPause();}
     void save(){if(prompt!=null)local("draft",prompt.getText().toString());}
     GradientDrawable shape(int color,int stroke){
@@ -104,14 +105,14 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(bg);
-        frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+        if(Build.VERSION.SDK_INT>=35)frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);
         root.setPadding(dp(14),dp(16),dp(14),dp(118));scroll.addView(root);
         frame.addView(scroll);
         LinearLayout nav=new LinearLayout(this);glass(frame,nav,scroll);
         for(int i=0;i<tabs.length;i++){
             int id=i;TextView t=action(tabs[i],()->{page=id;scroll=null;show();});
-            t.setPadding(0,dp(10),0,dp(10));
+            t.setTextSize(14);t.setPadding(0,dp(10),0,dp(10));
             t.setBackground(shape(i==page?(dark?0x404e66ff:0x204e66ff):0,0));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
             cell(nav,t);
         }
@@ -131,7 +132,7 @@ public class MainActivity extends Activity {
         tint.setColors(dark?new int[]{0xdd34343b,0xcc101015}:new int[]{0xfaffffff,0xbbe7eaff});
         nav.setBackground(tint);nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
         Runnable reveal=()->bar.animate().translationY(0).alpha(1).setDuration(210).start();
-        if(Build.VERSION.SDK_INT>=31){
+        if(Build.VERSION.SDK_INT>=31&&num("reduce")==0){
             backdrop.setRenderEffect(RenderEffect.createBlurEffect(dp(13),dp(13),Shader.TileMode.CLAMP));
             bar.post(()->{
                 if(bar.getWidth()<8)return;
@@ -146,6 +147,7 @@ public class MainActivity extends Activity {
                 source.getViewTreeObserver().addOnScrollChangedListener(()->{source.removeCallbacks(paint);source.postDelayed(paint,65);});
             });
         }
+        if(num("reduce")==1||!android.animation.ValueAnimator.areAnimatorsEnabled())return;
         source.setOnScrollChangeListener((v,x,y,ox,oy)->{
             bar.removeCallbacks(reveal);
             if(y>oy&&y>dp(40)&&source.canScrollVertically(1)){
@@ -201,6 +203,15 @@ public class MainActivity extends Activity {
     void work(){
         root.addView(label(tr("기존 구독 사용  ·  유료 API 호출 없음","Existing subscriptions  ·  No API calls"),14));
         button(tr("프로젝트   ·   ","Project   ·   ")+project(),()->{page=2;scroll=null;show();});
+        boolean split=getResources().getConfiguration().screenWidthDp>=760;
+        LinearLayout base=root;
+        LinearLayout pair=null;
+        if(split){
+            pair=row();
+            root=new LinearLayout(this);root.setOrientation(1);
+            cell(pair,root);
+        }
+
         String task=get("task",tr("자유 요청","Free request"));
         button(tr("작업 유형   ·   ","Task   ·   ")+task,()->{
             String[] options=get("tasks",defaults).split("\n+");
@@ -212,7 +223,7 @@ public class MainActivity extends Activity {
             if(j==3)put("rule/"+task,"");
             show();
         }));
-        int cols=getResources().getConfiguration().screenWidthDp>=700?3:2;
+        int cols=getResources().getConfiguration().screenWidthDp>=1100?3:2;
         LinearLayout line=null;int n=0;
         for(int i:agents(false)){
             if(n++%cols==0)line=row();
@@ -225,8 +236,13 @@ public class MainActivity extends Activity {
             t.setOnLongClickListener(v->{open(i,null);return true;});cell(line,t);
         }
         button(tr("협업 방식   ·   ","Mode   ·   ")+get("mode",modes[0]),()->choose(tr("수동 전달 방식","Manual handoff"),modes,i->{put("mode",modes[i]);show();}));
+        if(split){
+            root=new LinearLayout(this);root.setOrientation(1);
+            cell(pair,root);
+            root.addView(label(tr("공통 작업 공간","Workspace"),22));
+        }
         prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
-        prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(4);
+        prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(split?8:4);prompt.setMaxLines(16);
         prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);
         TextView send=action(tr("요청 복사하고 AI 열기   ↗","Copy and open AI   ↗"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
@@ -249,6 +265,7 @@ public class MainActivity extends Activity {
         root.addView(label(tr("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.","Paste and send manually. Drafts stay on this device."),13));
         review();
         button(tr("초안 삭제","Clear draft"),()->confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->local("draft","")));
+        root=base;
     }
     String project(){return get("project","기본");}
     String key(String k){return "pr/"+project()+"/"+k;}
@@ -451,6 +468,7 @@ public class MainActivity extends Activity {
         LinearLayout tools=row();
         cell(tools,action(tr("설정 백업","Back up"),()->backup(true)));
         cell(tools,action(tr("설정 복원","Restore"),()->backup(false)));
+        button(tr("효과 줄이기","Reduce effects")+"   ·   "+(num("reduce")==1?"ON":"OFF"),()->{number("reduce",1-num("reduce"));show();});
         String[] languages={"System","한국어","English"};
         button("언어 / Language   ·   "+languages[num("language")],()->choose("Language",languages,i->{number("language",i);strings();show();}));
         String[] fonts={"System","Serif","Mono"};
@@ -474,7 +492,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.7","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.8","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
