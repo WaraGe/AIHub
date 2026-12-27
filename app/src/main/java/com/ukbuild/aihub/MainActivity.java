@@ -10,7 +10,7 @@ import android.net.Uri;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
-import java.net.URI;
+
 
 public class MainActivity extends Activity {
     SharedPreferences p;
@@ -170,12 +170,15 @@ public class MainActivity extends Activity {
         for(int j=0;j<ids.size();j++)items[j]=name(ids.get(j))+"  ·  "+(valid(url(ids.get(j)))?Uri.parse(url(ids.get(j))).getHost():tr("주소 미등록","No address"));
         choose(tr("서비스 선택","Choose a service"),items,j->fun.run(ids.get(j)));
     }
-    boolean valid(String s){
-        try{URI u=new URI(s);return "https".equalsIgnoreCase(u.getScheme())&&u.getHost()!=null&&u.getRawUserInfo()==null&&u.getRawQuery()==null&&u.getFragment()==null;}
-        catch(Exception e){return false;}
-    }
+    boolean valid(String s){return Links.valid(s);}
     void open(int i,String request){
         if(!valid(url(i))){toast(tr("AI 관리에서 HTTPS 주소를 등록하세요","Set an HTTPS address in Services"));return;}
+        if(i>=6||!links[i].equals(url(i))){
+            display(dialog(name(i)).setMessage(tr("외부 서비스 주소를 확인하세요","Confirm external destination")+"\n"+url(i))
+                .setPositiveButton(tr("열기","Open"),(d,j)->launch(i,request)).setNegativeButton(tr("취소","Cancel"),null).create());
+        }else launch(i,request);
+    }
+    void launch(int i,String request){
         if(request!=null&&request.length()>60000){toast(tr("요청을 6만 자 이내로 줄여주세요","Limit requests to 60,000 characters"));return;}
         try{
             if(request!=null){
@@ -368,7 +371,9 @@ public class MainActivity extends Activity {
     }
     void manage(){
         button(tr("＋  AI 추가","＋ Add AI"),()->edit(tr("서비스 이름","Service name"),"",false,s->{
-            if(s.length()>35)return false;
+            if(s.length()>35||s.matches(".*[\\p{Cntrl}\\p{Cf}].*"))return false;
+            for(int id:agents(false))if(s.equalsIgnoreCase(name(id)))return false;
+            if(agents(false).size()>=40)return false;
             int i=6+num("extra");
             edit(tr("HTTPS 주소 · 계정 정보 제외","HTTPS URL without credentials"),"https://",false,u->{
                 if(!valid(u))return false;
@@ -384,7 +389,11 @@ public class MainActivity extends Activity {
             button(tr("역할   ·   ","Role   ·   ")+get("role"+i,tr("자유 역할","Flexible")),()->edit(tr("AI 역할","AI role"),get("role"+i,tr("자유 역할","Flexible")),false,s->{put("role"+i,s);return true;}));
             button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;put("url"+i,s);return true;}));
             if(!url(i).equals(i<6?links[i]:"")&&i<6)button(tr("기본 주소 복원","Restore default"),()->{p.edit().remove("url"+i).apply();show();});
-            if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->p.edit().remove("name"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply()));
+            if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
+                if(num("quick")==i+1)number("quick",0);
+                p.edit().remove("name"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply();
+                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/answer"+i).apply();
+            }));
         }
     }
     static final String REPO="https://github.com/WaraGe/AIHub/releases/latest";
@@ -462,6 +471,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
+        root.addView(label("AIHub  ·  0.1.9",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         button("GitHub Releases",this::releasePage);
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
@@ -492,7 +502,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.8","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.9","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;

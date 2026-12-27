@@ -2,7 +2,7 @@ name: Build Android
 on:
   push:
     branches: [main]
-    paths: ['app/**', '*.gradle', '.github/workflows/build.yml']
+    paths: ['checks/**', 'app/**', '*.gradle', '.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test versions and URL validation
+        run: |
+          javac -d /tmp/checks app/src/main/java/com/ukbuild/aihub/{Version,Links}.java checks/Checks.java
+          java -cp /tmp/checks com.ukbuild.aihub.Checks
       - run: gradle :app:assembleRelease
       - run: |
           cp app/build/outputs/apk/release/*unsigned.apk unsigned.apk
