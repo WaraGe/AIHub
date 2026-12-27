@@ -94,19 +94,43 @@ public class MainActivity extends Activity {
     }
     void receive(Intent intent){
         quick(intent);
-        if(!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType()))return;
+        boolean selection=Intent.ACTION_PROCESS_TEXT.equals(intent.getAction());
+        if(!selection&&!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        String type=intent.getType();
+        if(!"text/plain".equals(type)&&!"text/html".equals(type))return;
         try{
-            CharSequence raw=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
-                toast(tr("비어 있거나 5만 자를 넘는 글입니다","Empty or over 50,000 characters"));return;
+            CharSequence raw=intent.getCharSequenceExtra(selection?Intent.EXTRA_PROCESS_TEXT:Intent.EXTRA_TEXT);
+            if(raw==null&&"text/html".equals(type)){
+                String html=intent.getStringExtra(Intent.EXTRA_HTML_TEXT);
+                if(html!=null&&html.length()<=50000)raw=android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_COMPACT);
             }
-            incoming=raw.toString();preview();
+            if(raw==null&&intent.getClipData()!=null&&intent.getClipData().getItemCount()==1)
+                raw=intent.getClipData().getItemAt(0).getText();
+            importText(raw);
         }catch(RuntimeException ex){toast(tr("공유 내용을 읽을 수 없습니다","Unable to read shared text"));}
+    }
+    void importText(CharSequence raw){
+        if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
+            toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
+        }
+        incoming=raw.toString();preview();
+    }
+    void pasteText(){
+        try{
+            ClipData data=getSystemService(ClipboardManager.class).getPrimaryClip();
+            importText(data==null||data.getItemCount()==0?null:data.getItemAt(0).getText());
+        }catch(SecurityException e){toast(tr("클립보드를 읽을 수 없습니다","Cannot access clipboard"));}
+    }
+    int lastTarget=-1;
+    long lastTime;
+    String lastProject;
+    boolean recentTarget(){
+        return lastTarget>=0&&project().equals(lastProject)&&SystemClock.elapsedRealtime()-lastTime<1800000L&&agents(false).contains(lastTarget);
     }
     void preview(){
         String value=incoming;
         if(value==null)return;
-        String sample=value.length()>700?value.substring(0,700)+"…":value;
+        String sample=value;
         AlertDialog.Builder b=dialog(tr("공유받은 글","Shared text")+" · "+displayProject())
             .setMessage(sample).setNegativeButton(tr("취소","Cancel"),null)
             .setPositiveButton(tr("초안에 추가","Append"),(d,i)->changeDraft(local("draft").isEmpty()?value:local("draft")+"\n\n"+value));
@@ -341,7 +365,7 @@ public class MainActivity extends Activity {
         PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
         clip.getDescription().setExtras(extras);
         getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-        toast(tr("요청을 복사했습니다","Request copied"));
+        rememberTarget(id);toast(tr("요청을 복사했습니다","Request copied"));
     }
     String exportKey;
     void exportProject(){
@@ -537,12 +561,29 @@ public class MainActivity extends Activity {
                 }).create());
         });
     }
+    void diagnose(int i){
+        String id=pkg(i);
+        boolean ready=launcher(id)!=null;
+        boolean share=ready&&accepts(id);
+        String summary=id+"\n\n"+tr("실행 경로","Launch target")+" · "+(ready?installedName(id):tr("찾지 못함","Not found"))+
+            "\n"+tr("텍스트 수신","Text receiver")+" · "+(share?tr("등록됨","Registered"):tr("확인되지 않음","Not detected"))+
+            "\n\n"+(ready?(share?tr("테스트 문장을 공유해 실제 입력 화면을 확인하세요. 수신 앱의 동작은 버전에 따라 다릅니다.","Check which screen accepts the sample in the other app."):
+            tr("복사 후 열기로 요청을 직접 붙여넣으세요.","Use copy and open, then paste manually.")):
+            tr("설치 여부와 사용자 프로필을 확인하거나 다른 앱을 연결하세요.","Check installation and profile or choose another app."));
+        AlertDialog.Builder builder=dialog(name(i)+tr(" 연결 진단"," connection check")).setMessage(summary)
+            .setNegativeButton(tr("닫기","Close"),null);
+        if(ready){
+            builder.setPositiveButton(tr("앱 열기","Open app"),(d,n)->openNative(i,null));
+            builder.setNeutralButton(tr("테스트 문장","Test text"),(d,n)->openNative(i,tr("AIHub 연결 테스트","AIHub connection test"),true));
+        }else builder.setPositiveButton(tr("앱 선택","Choose app"),(d,n)->selectApp(i));
+        display(builder.create());
+    }
     void appSettings(int i){
         ArrayList<String> choices=new ArrayList<>();
         ArrayList<Runnable> calls=new ArrayList<>();
         if(!pkg(i).isEmpty()){
             choices.add(tr("연결 확인","Test connection"));
-            calls.add(()->openNative(i,null));
+            calls.add(()->diagnose(i));
         }
         choices.add(tr("설치된 앱 선택","Select installed app"));calls.add(()->selectApp(i));
         if(!defaultPkg(i).isEmpty()){
@@ -560,7 +601,8 @@ public class MainActivity extends Activity {
         }
         choose(name(i)+" · "+destination(i),choices.toArray(new String[0]),j->calls.get(j).run());
     }
-    void openNative(int i,String text){
+    void openNative(int i,String text){openNative(i,text,false);}
+    void openNative(int i,String text,boolean test){
         String id=pkg(i);
         Intent launch=launcher(id);
         if(launch==null){
@@ -583,22 +625,25 @@ public class MainActivity extends Activity {
                     ClipData clip=ClipData.newPlainText("AIHub",text);
                     PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);
                     clip.getDescription().setExtras(extras);getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-                    startActivity(launch);rememberTarget(i);
+                    startActivity(launch);if(!test)rememberTarget(i);
                 }catch(RuntimeException ex){toast(tr("실행 실패","Unable to launch"));}
             });
         if(supported)b.setNeutralButton(tr("앱에 공유","Share text"),(d,j)->{
-            try{startActivity(outbound(id).putExtra(Intent.EXTRA_TEXT,text));rememberTarget(i);}
+            try{startActivity(outbound(id).putExtra(Intent.EXTRA_TEXT,text));if(!test)rememberTarget(i);}
             catch(RuntimeException ex){toast(tr("공유 실패 · 복사 후 열기를 사용하세요","Sharing failed. Try copy and open."));}
         });
         display(b.create());
     }
     void rememberTarget(int i){
+        lastTarget=i;lastProject=project();lastTime=SystemClock.elapsedRealtime();
         if(num("history")==1)record("recent",name(i)+" · "+java.text.DateFormat.getDateTimeInstance().format(new Date()));
     }
     void saveSharedReply(String text){
         ArrayList<Integer> ids=agents(false);
+        boolean recent=recentTarget();
+        if(recent){ids.remove(Integer.valueOf(lastTarget));ids.add(0,lastTarget);}
         String[] labels=new String[ids.size()];
-        for(int j=0;j<ids.size();j++)labels[j]=name(ids.get(j));
+        for(int j=0;j<ids.size();j++)labels[j]=name(ids.get(j))+(j==0&&recent?tr(" · 최근 요청"," · Last request"):"");
         choose(tr("답변을 준 AI 선택","Choose reply source"),labels,j->{
             int id=ids.get(j);
             String k="answer"+id;
@@ -624,7 +669,7 @@ public class MainActivity extends Activity {
                 PersistableBundle b=new PersistableBundle();b.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(b);
                 getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-                if(num("history")==1)record("recent",name(i)+" · "+java.text.DateFormat.getDateTimeInstance().format(new Date()));
+                rememberTarget(i);
             }
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url(i))).addCategory(Intent.CATEGORY_BROWSABLE));
         }catch(ActivityNotFoundException|SecurityException e){toast(tr("연결할 브라우저를 확인하세요","Check your browser"));}
@@ -669,7 +714,7 @@ public class MainActivity extends Activity {
         for(int i:agents(false)){
             if(n++%cols==0)line=row();
             boolean active=selected(i);
-            TextView t=action((active?"✓  ":"")+name(i)+"\n"+(!pkg(i).isEmpty()?destination(i):(valid(url(i))?role(i):tr("연결 설정 필요","Link service"))),()->{
+            TextView t=action((active?"✓  ":"")+name(i)+"\n"+(!pkg(i).isEmpty()?role(i)+"\n"+destination(i):(valid(url(i))?role(i):tr("연결 설정 필요","Link service"))),()->{
                 p.edit().putBoolean("sel"+i,!active).apply();show();
             });
             t.setMinHeight(dp(90));t.setBackground(shape(active?(dark?0xff20233b:0xffeef0ff):card,active?accent:0));
@@ -711,7 +756,9 @@ public class MainActivity extends Activity {
                 }).setNegativeButton(tr("취소","Cancel"),null).create());
             });
         });
-        button(tr("AI 바로 열기","Open AI"),()->pick(false,i->open(i,null)));
+        LinearLayout handoff=row();
+        cell(handoff,action(tr("AI 바로 열기","Open AI"),()->pick(false,i->open(i,null))));
+        cell(handoff,action(tr("붙여넣기","Paste text"),this::pasteText));
         root.addView(label(tr("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.","Paste and send manually. Drafts stay on this device."),13));
         review();
         button(tr("초안 삭제","Clear draft"),()->confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->p.edit().remove(key("draft")).remove(key("undo")).apply()));
@@ -809,7 +856,7 @@ public class MainActivity extends Activity {
         });
         button(tr("＋ 프로젝트","＋ New project"),()->edit(tr("프로젝트 이름","Project name"),"",false,s->{
             String list=get("projects","기본");
-            if(s.length()>40||s.contains("/")||Arrays.asList(list.split("\n")).contains(s))return false;
+            if(s.length()>40||s.equalsIgnoreCase("Default")||s.contains("/")||Arrays.asList(list.split("\n")).contains(s))return false;
             put("projects",list+"\n"+s);selectProject(s);return true;
         }));
         button(tr("공통 지침 편집","Edit instructions"),()->edit(tr("모든 요청에 포함할 지침","Include in every request"),local("instruction"),true,s->{local("instruction",s);return true;}));
@@ -935,7 +982,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.2.3",19));
+        root.addView(label("AIHub  ·  0.2.4",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         button("GitHub Releases",this::releasePage);
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
@@ -949,7 +996,7 @@ public class MainActivity extends Activity {
         button(tr("글꼴","Font")+"   ·   "+fonts[num("font")],()->choose(tr("글꼴","Font"),fonts,i->{number("font",i);show();}));
         button(tr("위젯 · 빠른 실행","Widget · Quick Settings")+"   ·   "+(num("quick")==0?"AIHub":name(num("quick")-1)),()->choose(tr("바로 열기","Open"),new String[]{"AIHub",tr("AI 지정","Select AI")},j->{
             if(j==0){number("quick",0);show();}
-            else pick(false,i->{if((!pkg(i).isEmpty()&&launcher(pkg(i))!=null)||valid(url(i))){number("quick",i+1);show();}else toast(tr("주소를 먼저 등록하세요","Set address first"));});
+            else pick(false,i->{if(pkg(i).isEmpty()?valid(url(i)):launcher(pkg(i))!=null){number("quick",i+1);show();}else toast(tr("주소를 먼저 등록하세요","Set address first"));});
         }));
         button(tr("홈 화면 위젯 추가","Add widget"),()->{
             android.appwidget.AppWidgetManager manager=getSystemService(android.appwidget.AppWidgetManager.class);
@@ -966,7 +1013,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.3","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.4","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
