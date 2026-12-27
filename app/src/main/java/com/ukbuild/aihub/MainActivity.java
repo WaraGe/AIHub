@@ -55,10 +55,13 @@ public class MainActivity extends Activity {
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(b==null)receive(getIntent());
         else{exportKey=b.getString("export");incoming=b.getString("incoming");if(incoming!=null)preview();}
-        if(b==null&&"com.ukbuild.aihub.OPEN".equals(getIntent().getAction())&&num("quick")>0){
-            int id=num("quick")-1;
-            if(agents(false).contains(id)&&valid(url(id)))open(id,null);
-        }
+    }
+    void quick(Intent intent){
+        if(!"com.ukbuild.aihub.OPEN".equals(intent.getAction())||intent.getComponent()==null||
+                !intent.getComponent().equals(new ComponentName(this,MainActivity.class)))return;
+        int id=num("quick")-1;
+        if(id>=0&&agents(false).contains(id)&&valid(url(id)))open(id,null);
+        else{page=0;scroll=null;show();}
     }
     protected void onSaveInstanceState(Bundle b){save();b.putString("incoming",incoming);b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onPause(){save();super.onPause();}
@@ -90,6 +93,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);save();setIntent(intent);receive(intent);
     }
     void receive(Intent intent){
+        quick(intent);
         if(!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType()))return;
         try{
             CharSequence raw=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -111,10 +115,25 @@ public class MainActivity extends Activity {
         dialog.setOnDismissListener(d->{if(incoming==value)incoming=null;});
         display(dialog);
     }
+    void templates(){
+        String[] titles={tr("핵심 요약","Summarize"),tr("사실 확인","Fact check"),tr("코드 검토","Code review"),tr("비교와 추천","Compare options"),tr("문장 다듬기","Polish writing"),tr("문제 해결","Troubleshoot")};
+        String[] prompts={
+            tr("핵심 내용을 세 문장으로 요약하고, 꼭 기억할 숫자와 다음 행동을 정리해 줘.","Summarize in three sentences, then list key figures and next steps."),
+            tr("아래 주장을 검토해 줘. 확인한 사실과 추정을 구분하고, 직접 확인할 수 있는 출처와 날짜를 제시해 줘. 검증하지 못한 부분도 밝혀 줘.","Separate verified claims from assumptions. Include dated sources and flag what remains unverified."),
+            tr("이 코드의 버그를 영향이 큰 순서로 설명해 줘. 재현 조건, 최소 수정안과 회귀 테스트를 함께 제안해 줘.","Review bugs in order of impact. Include reproduction steps, a minimal fix and regression tests."),
+            tr("같은 기준으로 각 선택지를 비교해 줘. 가격과 제약을 고려해 상황별로 추천하고 결론이 달라지는 조건도 알려 줘.","Compare each option using the same criteria. Account for cost and constraints, and explain when the choice changes."),
+            tr("의미와 말투를 유지하면서 중복을 줄이고 읽기 쉽게 다듬어 줘. 수정한 본문을 먼저 보여 줘.","Edit for clarity without changing the voice or meaning. Show the revised text first."),
+            tr("증상을 바탕으로 원인 후보와 확인 방법을 정리해 줘. 되돌리기 쉬운 해결책부터 제안하고 필요한 정보가 부족하면 먼저 질문해 줘.","Identify possible causes and diagnostic steps. Start with reversible fixes and ask for missing details.")
+        };
+        choose(tr("요청 템플릿","Prompt templates"),titles,i->{
+            String next=prompts[i]+(local("draft").isEmpty()?"":"\n\n"+local("draft"));
+            display(dialog(titles[i]).setMessage(prompts[i]).setNegativeButton(tr("취소","Cancel"),null)
+                .setPositiveButton(tr("앞에 넣기","Prepend"),(d,w)->changeDraft(next)).create());
+        });
+    }
     void changeDraft(String next){
         if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
-        if(!local("draft").isEmpty())local("undo",local("draft"));
-        else p.edit().remove(key("undo")).apply();
+        local("undo",local("draft"));
         local("draft",next);page=0;scroll=null;show();
     }
     void copyOnly(int id){
@@ -349,7 +368,8 @@ public class MainActivity extends Activity {
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
             pick(true,this::copyOnly);
         }));
-        if(!local("undo").isEmpty())cell(shortcuts,action(tr("실행 취소","Undo"),()->{
+        cell(shortcuts,action(tr("템플릿","Templates"),this::templates));
+        if(p.contains(key("undo")))cell(shortcuts,action(tr("실행 취소","Undo"),()->{
             local("draft",local("undo"));p.edit().remove(key("undo")).apply();show();
         }));
         button(tr("☆  요청과 AI 구성 저장","☆ Save prompt and services"),()->edit(tr("즐겨찾기 이름","Favorite name"),"",false,s->{record("star",s);return true;}));
@@ -391,13 +411,14 @@ public class MainActivity extends Activity {
     }
     void record(String group,String title){
         String k=key(group);
-        for(int i=19;i>0;i--)put(k+i,get(k+(i-1),""));
-        put(k+0,title+"\n"+snapshot());
+        SharedPreferences.Editor batch=p.edit();
+        for(int i=19;i>0;i--)batch.putString(k+i,get(k+(i-1),""));
+        batch.putString(k+0,title+"\n"+snapshot()).apply();
     }
     void restore(String entry){
         try{
             org.json.JSONObject o=new org.json.JSONObject(entry.substring(entry.indexOf('\n')+1));
-            local("draft",o.getString("text"));put("mode",o.getString("mode"));put("task",o.getString("task"));
+            local("undo",local("draft"));local("draft",o.getString("text"));put("mode",o.getString("mode"));put("task",o.getString("task"));
             for(int i:agents(false)){
                 boolean use=o.has("ai"+i);p.edit().putBoolean("sel"+i,use).apply();
                 if(use)put("role"+i,o.getString("ai"+i));
@@ -430,6 +451,8 @@ public class MainActivity extends Activity {
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();
+            cell(l,action(tr("초안으로","Use as draft"),()->display(dialog(tr("답변을 다음 초안으로 사용할까요?","Use this reply as the next draft?"))
+                .setPositiveButton(tr("사용","Use"),(d,j)->changeDraft(answer)).setNegativeButton(tr("취소","Cancel"),null).create())));
             cell(l,action(tr("다음 AI 검토","Send for review"),()->{
                 ArrayList<Integer> targets=agents(true);targets.remove(Integer.valueOf(i));
                 if(targets.isEmpty()){toast(tr("다른 AI도 선택해 주세요","Select another service"));return;}
@@ -447,7 +470,9 @@ public class MainActivity extends Activity {
     void projects(){
         button(tr("프로젝트   ·   ","Project   ·   ")+displayProject(),()->{
             String[] a=get("projects","기본").split("\n");
-            choose(tr("프로젝트 전환","Switch project"),a,i->selectProject(a[i]));
+            String[] displayNames=a.clone();
+            if(english)displayNames[0]="Default";
+            choose(tr("프로젝트 전환","Switch project"),displayNames,i->selectProject(a[i]));
         });
         button(tr("＋ 프로젝트","＋ New project"),()->edit(tr("프로젝트 이름","Project name"),"",false,s->{
             String list=get("projects","기본");
@@ -573,7 +598,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.2.0",19));
+        root.addView(label("AIHub  ·  0.2.1",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         button("GitHub Releases",this::releasePage);
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
@@ -604,7 +629,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.0","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.1","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
