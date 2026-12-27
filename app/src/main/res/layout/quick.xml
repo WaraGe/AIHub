@@ -1,0 +1,1 @@
+<ImageButton xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent" android:src="@drawable/hub0" android:scaleType="fitCenter" android:padding="6dp" android:contentDescription="AIHub" android:id="@+id/quick"/>

@@ -4,4 +4,10 @@
 <activity-alias android:name=".Icon3" android:icon="@drawable/hub3" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
 <activity-alias android:name=".Icon4" android:icon="@drawable/hub4" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
 <activity-alias android:name=".Icon5" android:icon="@drawable/hub5" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
-</application></manifest>
+<receiver android:name=".Quick" android:exported="false">
+<intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
+</receiver>
+<service android:name=".Quick$Tile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@android:drawable/ic_menu_send" android:label="AIHub">
+<intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+</service></application></manifest>
