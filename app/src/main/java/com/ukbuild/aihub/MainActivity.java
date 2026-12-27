@@ -91,21 +91,56 @@ public class MainActivity extends Activity {
         card=dark?0xff19191d:0xfff4f5f8;accent=dark?0xff9ba9ff:0xff414ad1;
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        LinearLayout frame=new LinearLayout(this);frame.setOrientation(1);frame.setBackgroundColor(bg);
+        FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(bg);
         frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);
-        root.setPadding(dp(14),dp(16),dp(14),dp(32));scroll.addView(root);
-        frame.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=new LinearLayout(this);frame.addView(nav);
+        root.setPadding(dp(14),dp(16),dp(14),dp(118));scroll.addView(root);
+        frame.addView(scroll);
+        LinearLayout nav=new LinearLayout(this);glass(frame,nav,scroll);
         for(int i=0;i<tabs.length;i++){
             int id=i;TextView t=action(tabs[i],()->{page=id;scroll=null;show();});
             t.setPadding(0,dp(10),0,dp(10));
-            if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
+            t.setBackground(shape(i==page?(dark?0x404e66ff:0x204e66ff):0,0));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
             cell(nav,t);
         }
         root.addView(label(page==0?"AIHub":tabs[page],31));
         if(page==0)work();else if(page==1)manage();else settings();
         setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
+    }
+    void glass(FrameLayout frame,LinearLayout nav,ScrollView source){
+        FrameLayout bar=new FrameLayout(this);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,dp(66),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        lp.setMargins(dp(16),0,dp(16),dp(14));
+        bar.setBackground(shape(bg,0));bar.setClipToOutline(true);bar.setElevation(dp(8));
+        frame.addView(bar,lp);
+        ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.FIT_XY);
+        bar.addView(backdrop);
+        GradientDrawable tint=shape(dark?0xcc141419:0xccffffff,dark?0x55ffffff:0xffdedfea);
+        tint.setColors(dark?new int[]{0xdd34343b,0xcc101015}:new int[]{0xfaffffff,0xbbe7eaff});
+        nav.setBackground(tint);nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
+        Runnable reveal=()->bar.animate().translationY(0).alpha(1).setDuration(210).start();
+        if(Build.VERSION.SDK_INT>=31){
+            backdrop.setRenderEffect(RenderEffect.createBlurEffect(dp(13),dp(13),Shader.TileMode.CLAMP));
+            bar.post(()->{
+                if(bar.getWidth()<8)return;
+                Bitmap image=Bitmap.createBitmap(bar.getWidth()/6,dp(66)/6,Bitmap.Config.ARGB_8888);
+                Canvas canvas=new Canvas(image);
+                Runnable paint=()->{
+                    image.eraseColor(bg);canvas.save();canvas.scale(1f/6,1f/6);
+                    canvas.translate(source.getLeft()-bar.getLeft(),source.getTop()-bar.getTop()-source.getScrollY());
+                    source.getChildAt(0).draw(canvas);canvas.restore();backdrop.setImageBitmap(image);
+                };
+                paint.run();
+                source.getViewTreeObserver().addOnScrollChangedListener(()->{source.removeCallbacks(paint);source.postDelayed(paint,65);});
+            });
+        }
+        source.setOnScrollChangeListener((v,x,y,ox,oy)->{
+            bar.removeCallbacks(reveal);
+            if(y>oy&&y>dp(40)&&source.canScrollVertically(1)){
+                bar.animate().translationY(dp(90)).alpha(0).setDuration(160).start();
+                bar.postDelayed(reveal,420);
+            }else reveal.run();
+        });
     }
     String name(int i){return i<6?names[i]:get("name"+i,"");}
     String url(int i){return get("url"+i,i<6?links[i]:"");}
@@ -199,7 +234,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.1",14));
+        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.2",14));
     }
     void icon(int id){
         if(id==num("icon"))return;
