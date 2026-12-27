@@ -39,6 +39,14 @@ Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releas
 
 ChatGPT, Gemini, Claude, Codex는 기본 주소가 있습니다. Muse와 Pickle은 사용자가 웹 주소를 직접 입력해야 합니다. PC 공유에는 Android 공유 메뉴에 등록된 연결 앱이 필요합니다.
 
+## Android 15에서 실행한 모습
+
+| 태블릿 라이트 | 태블릿 다크 | 설정 |
+| :---: | :---: | :---: |
+| ![작업 화면](docs/tablet.png) | ![다크 모드](docs/dark.png) | ![설정](docs/settings.png) |
+
+[0.1.1에서 0.1.9로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52123257570)
+
 <a id="looks"></a>
 ## 화면과 아이콘
 
