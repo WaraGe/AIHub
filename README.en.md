@@ -11,7 +11,7 @@
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.4/AIHub-0.2.4.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.2.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.5/AIHub-0.2.5.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.2.5-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -44,6 +44,10 @@ Open **Services → Connect → Test connection** to check the package name, lau
 
 Select text in supported apps and choose AIHub, or copy a reply and tap **Paste text**. Under **More → Save as AI reply**, confirm the source yourself. The last service used in this project is suggested for up to 30 minutes while the app remains open.
 
+### Project preferences and autosave
+
+The first 0.2.5 launch copies the previous shared configuration to existing projects. Each project then keeps its own AI selection, roles, mode, current task and routing rules. Service connections, task lists and templates remain shared. Drafts save after 600 ms of inactivity. In Library, hide a project to exclude it from the list and search. Restore it through Hidden projects. Hiding is not a security lock.
+
 ### Search, restore and compare
 
 Search the current project or the entire library. Save a restore point before editing and keep a separate copy of replies you want to retain. Compare two or more replies side by side before requesting a combined review.
@@ -73,7 +77,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.2.4](https://github.com/WaraGe/AIHub/actions/runs/52130356148)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.2.5](https://github.com/WaraGe/AIHub/actions/runs/52132091617)
 
 <a id="looks"></a>
 
@@ -102,7 +106,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.2.4.apk
+apksigner verify --print-certs AIHub-0.2.5.apk
 ~~~
 
 </div>

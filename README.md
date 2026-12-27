@@ -13,7 +13,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.4/AIHub-0.2.4.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.5/AIHub-0.2.5.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.5-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -53,6 +53,13 @@ AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않�
 - 같은 프로젝트에서 30분 이내에 요청한 마지막 AI를 출처 목록 맨 위에 표시합니다. 앱이 다시 시작되면 표시가 초기화됩니다. 실제 출처는 직접 확인하세요.
 
 </div>
+
+### 프로젝트별 설정과 자동 저장
+
+기존 프로젝트는 0.2.5로 처음 업데이트할 때 이전 공통 설정을 복사합니다. 그 뒤로는 AI 선택, 역할, 협업 방식, 현재 작업 유형과 자동 선택 규칙이 프로젝트마다 따로 저장됩니다. 서비스 주소, 연결 앱, 작업 유형 목록과 템플릿은 계속 공통으로 사용합니다.
+
+- 입력을 멈추면 0.6초 뒤 초안을 저장합니다. 저장 직전에 앱을 강제 종료하면 마지막 입력은 남지 않을 수 있습니다.
+- **보관함 → 이 프로젝트 숨기기**로 목록과 통합 검색에서 제외할 수 있습니다. **숨긴 프로젝트**에서 선택하면 복원됩니다. 기본 프로젝트는 숨길 수 없습니다. 숨기기는 잠금 기능이 아닙니다.
 
 ### 검색·복원·비교
 
@@ -105,7 +112,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[0.1.1에서 0.2.4으로 업데이트한 뒤 실행한 에뮬레이터 테스트](https://github.com/WaraGe/AIHub/actions/runs/52130356148)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52132091617)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -145,7 +152,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.2.4.apk
+apksigner verify --print-certs AIHub-0.2.5.apk
 ~~~
 
 </div>
