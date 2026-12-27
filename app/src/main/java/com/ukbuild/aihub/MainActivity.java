@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     String[] links={"https://chatgpt.com/","https://gemini.google.com/","https://claude.ai/","","","https://chatgpt.com/codex"};
     String[] themes={"시스템 자동","라이트","다크"};
     String[] icons={"오로라","민트","라일락","코랄","오션","그래파이트"};
-    String[] tabs={"작업","AI 관리","설정"};
+    String[] tabs={"작업","AI 관리","보관함","설정"};
     String[] modes={"개별 요청","동일 질문 비교","역할 분담","순차 검토","자유 협업"};
     String defaults="자유 요청\n코딩\n자료 조사\n문서 작성\n번역\n디자인\n데이터 분석\n오류 해결\n학습\n기획\n아이디어\n코드 검토\n일상 질문";
     String get(String k,String d){return p.getString(k,d);}
@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     }
     protected void onSaveInstanceState(Bundle b){save();b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onPause(){save();super.onPause();}
-    void save(){if(prompt!=null)put("draft",prompt.getText().toString());}
+    void save(){if(prompt!=null)local("draft",prompt.getText().toString());}
     GradientDrawable shape(int color,int stroke){
         GradientDrawable d=new GradientDrawable();
         d.setColor(color);d.setCornerRadius(dp(22));d.setStroke(dp(1),stroke);return d;
@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
             cell(nav,t);
         }
         root.addView(label(page==0?"AIHub":tabs[page],31));
-        if(page==0)work();else if(page==1)manage();else settings();
+        if(page==0)work();else if(page==1)manage();else if(page==2)projects();else settings();
         setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
     }
     void glass(FrameLayout frame,LinearLayout nav,ScrollView source){
@@ -168,12 +168,14 @@ public class MainActivity extends Activity {
                 PersistableBundle b=new PersistableBundle();b.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(b);
                 getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+                if(num("history")==1)record("recent",name(i)+" · "+java.text.DateFormat.getDateTimeInstance().format(new Date()));
             }
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url(i))).addCategory(Intent.CATEGORY_BROWSABLE));
         }catch(ActivityNotFoundException|SecurityException e){toast("연결할 브라우저를 확인하세요");}
     }
     void work(){
         root.addView(label("기존 구독 사용  ·  유료 API 호출 없음",14));
+        button("프로젝트   ·   "+project(),()->{page=2;scroll=null;show();});
         String task=get("task","자유 요청");
         button("작업 유형   ·   "+task,()->{
             String[] options=get("tasks",defaults).split("\n+");
@@ -193,16 +195,92 @@ public class MainActivity extends Activity {
         }
         button("협업 방식   ·   "+get("mode",modes[0]),()->choose("수동 전달 방식",modes,i->{put("mode",modes[i]);show();}));
         prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
-        prompt.setHint("무엇을 같이 해볼까요?");prompt.setText(get("draft",""));prompt.setMinLines(4);
+        prompt.setHint("무엇을 같이 해볼까요?");prompt.setText(local("draft"));prompt.setMinLines(4);
         prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);
         TextView send=action("요청 복사하고 AI 열기   ↗",()->{
-            if(get("draft","").trim().isEmpty()){toast("요청을 입력하세요");return;}
-            pick(true,i->open(i,"작업 유형: "+task+"\n역할: "+get("role"+i,"자유 역할")+"\n협업 방식: "+get("mode",modes[0])+"\n\n"+get("draft","")));
+            if(local("draft").trim().isEmpty()){toast("요청을 입력하세요");return;}
+            pick(true,i->open(i,instruction()+"작업 유형: "+task+"\n역할: "+get("role"+i,"자유 역할")+"\n협업 방식: "+get("mode",modes[0])+"\n\n"+local("draft")));
         });
         send.setBackground(shape(accent,0));send.setTextColor(bg);cell(row(),send);
+        button("☆  요청과 AI 구성 저장",()->edit("즐겨찾기 이름","",false,s->{record("star",s);return true;}));
         button("AI 바로 열기",()->pick(false,i->open(i,null)));
         root.addView(label("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.",13));
-        button("초안 삭제",()->confirm("현재 초안을 지울까요?",()->put("draft","")));
+        button("초안 삭제",()->confirm("현재 초안을 지울까요?",()->local("draft","")));
+    }
+    String project(){return get("project","기본");}
+    String key(String k){return "pr/"+project()+"/"+k;}
+    String local(String k){return get(key(k),"");}
+    void local(String k,String value){put(key(k),value);}
+    void selectProject(String name){
+        save();prompt=null;put("project",name);scroll=null;show();
+    }
+    String instruction(){
+        String s=local("instruction");
+        return s.isEmpty()?"":"프로젝트 지침: "+s+"\n";
+    }
+    String snapshot(){
+        org.json.JSONObject data=new org.json.JSONObject();
+        try{
+            data.put("text",local("draft")).put("task",get("task","자유 요청")).put("mode",get("mode",modes[0]));
+            for(int i:agents(true))data.put("ai"+i,get("role"+i,"자유 역할"));
+        }catch(org.json.JSONException ignored){}
+        return data.toString();
+    }
+    void record(String group,String title){
+        String k=key(group);
+        for(int i=19;i>0;i--)put(k+i,get(k+(i-1),""));
+        put(k+0,title+"\n"+snapshot());
+    }
+    void restore(String entry){
+        try{
+            org.json.JSONObject o=new org.json.JSONObject(entry.substring(entry.indexOf('\n')+1));
+            local("draft",o.getString("text"));put("mode",o.getString("mode"));put("task",o.getString("task"));
+            for(int i:agents(false)){
+                boolean use=o.has("ai"+i);p.edit().putBoolean("sel"+i,use).apply();
+                if(use)put("role"+i,o.getString("ai"+i));
+            }
+            page=0;scroll=null;show();
+        }catch(org.json.JSONException e){toast("저장한 요청을 읽을 수 없어요");}
+    }
+    void archive(String group,String title){
+        root.addView(label(title,20));
+        String k=key(group);
+        int n=0;
+        for(int i=0;i<20;i++){
+            String field=k+i,entry=get(field,"");if(entry.isEmpty())continue;
+            n++;
+            String caption=entry.split("\n",2)[0];
+            button(caption,()->choose(caption,new String[]{"현재 초안과 AI 구성 교체","삭제"},j->{
+                if(j==0)restore(entry);else confirm("선택한 항목 삭제",()->p.edit().remove(field).apply());
+            }));
+        }
+        if(n==0)root.addView(label("저장된 항목이 없습니다.",14));
+        else button("전체 삭제",()->confirm(title+" 전체 삭제",()->{for(int i=0;i<20;i++)p.edit().remove(k+i).apply();}));
+    }
+    void projects(){
+        button("프로젝트   ·   "+project(),()->{
+            String[] a=get("projects","기본").split("\n");
+            choose("프로젝트 전환",a,i->selectProject(a[i]));
+        });
+        button("＋ 프로젝트",()->edit("프로젝트 이름","",false,s->{
+            String list=get("projects","기본");
+            if(s.length()>40||s.contains("/")||Arrays.asList(list.split("\n")).contains(s))return false;
+            put("projects",list+"\n"+s);selectProject(s);return true;
+        }));
+        button("공통 지침 편집",()->edit("모든 요청에 포함할 지침",local("instruction"),true,s->{local("instruction",s);return true;}));
+        if(!local("instruction").isEmpty()){
+            root.addView(label(local("instruction"),14));
+            button("지침 삭제",()->confirm("지침 삭제",()->local("instruction","")));
+        }
+        if(!project().equals("기본"))button("프로젝트 삭제",()->confirm("초안, 지침, 기록도 삭제됩니다",()->{
+            ArrayList<String> list=new ArrayList<>(Arrays.asList(get("projects","기본").split("\n")));
+            list.remove(project());put("projects",android.text.TextUtils.join("\n",list));
+            for(String k:p.getAll().keySet())if(k.startsWith(key("")))p.edit().remove(k).apply();
+            selectProject("기본");
+        }));
+        button("복사 기록 보관   ·   "+(num("history")==1?"켬":"끔"),()->{number("history",1-num("history"));show();});
+        root.addView(label("각 목록은 최근 20개까지 이 기기에 보관합니다.",13));
+        archive("star","즐겨찾기");archive("recent","복사 기록");
     }
     void manage(){
         button("＋  AI 추가",()->edit("서비스 이름","",false,s->{
@@ -234,7 +312,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.2",14));
+        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.3",14));
     }
     void icon(int id){
         if(id==num("icon"))return;
