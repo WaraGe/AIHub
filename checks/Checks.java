@@ -14,6 +14,16 @@ public class Checks {
         for(String s:new String[]{"http://example.org","file:///x","intent://abc","javascript:alert(1)","https://u:p@example.org","https://a.b?token=1","https://a.b#key","https:///abc","https://host:70000","https://host/ a"}){
             check(!Links.valid(s));
         }
-        System.out.println("20 checks passed");
+        java.util.Map<String,String> vars=new java.util.HashMap<>();
+        vars.put("대상","$1");
+        check(PromptForm.fields("{{대상}} {{대상}} {{draft}}").size()==1);
+        check(PromptForm.render("{{대상}}: {{draft}}","{{x}}",vars).equals("$1: {{x}}"));
+        check(PromptForm.render("Hi","text",vars).equals("Hi\n\ntext"));
+        for(String bad:new String[]{"{{}}","{{ }}","{{x","{{a}}{{b}}{{c}}{{d}}{{e}}{{f}}{{g}}{{h}}{{i}}"}){
+            try{PromptForm.fields(bad);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        }
+        try{PromptForm.render("{{need}}","",vars);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        try{PromptForm.render("Hi","a".repeat(50000),vars);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        System.out.println("29 checks passed");
     }
 }
