@@ -27,10 +27,14 @@ Install the [latest APK](https://github.com/WaraGe/AIHub/releases/latest) on And
 
 [Pickle](https://play.google.com/store/apps/details?id=com.pickle.client) and [Meta Muse](https://play.google.com/store/apps/details?id=com.facebook.aura) are default app targets. In Services, switch an existing web entry to its official app or connect another installed app.
 
+<div align="left">
+
 1. Select a service, write your prompt and choose **Copy and open**.
 2. Check the app and package in the preview. Android sharing is available only for apps that accept plain text. Otherwise paste and send the prompt yourself.
 3. Share the response back to AIHub or paste it into the project. Check the source and destination before saving.
 4. Compare replies or pass the first answer to another reviewer.
+
+</div>
 
 AIHub does not read conversations in other apps or send prompts automatically. App associations stay on the device.
 
@@ -94,16 +98,24 @@ Prompts can remain on the clipboard. Keep passwords, keys and confidential mater
 
 Use JDK 17, Gradle 8.9 and Android SDK 35.
 
+<div align="left">
+
 ~~~sh
 gradle :app:assembleRelease
 apksigner verify --print-certs AIHub-0.2.4.apk
 ~~~
 
+</div>
+
 Signing certificate SHA-256
+
+<div align="left">
 
 ~~~text
 652c1c170f8e5c55fc3121a434527c974385e149442ff144015a817728bd411e
 ~~~
+
+</div>
 
 [Build and device tests](https://github.com/WaraGe/AIHub/actions) · [Release notes](notes) · [References](docs/SOURCES.md)
 

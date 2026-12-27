@@ -31,10 +31,14 @@ Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releas
 
 [피클](https://play.google.com/store/apps/details?id=com.pickle.client)과 [Meta Muse](https://play.google.com/store/apps/details?id=com.facebook.aura)는 기본 앱 연결 대상입니다. 기존에 웹 주소를 등록했다면 **AI 관리 → 앱 연결 → 공식 앱으로 연결**로 바꾸세요. 다른 앱도 **설치된 앱 추가**에서 직접 연결할 수 있습니다.
 
+<div align="left">
+
 1. 작업에서 원하는 AI를 선택하고 요청을 작성하세요. **요청 복사하고 AI 열기**에서 대상 앱을 고릅니다.
 2. 미리보기에 표시된 앱 이름과 패키지를 확인하세요. **앱에 공유**는 Android에서 일반 텍스트를 받을 수 있다고 표시한 앱에만 나타납니다. 공유 화면이 원하는 입력창으로 연결되지 않으면 **복사 후 열기**를 사용하세요.
 3. 앱에서 답변 텍스트를 공유할 수 있다면 **AIHub → 답변 저장 등 → AI 답변으로 저장**을 고릅니다. 출처와 프로젝트를 확인하고 저장하세요. 공유 기능이 없다면 답변을 복사하고 AIHub의 **답변 입력**에 붙여넣으세요.
 4. 답변을 모아서 비교하거나 다음 검토자에게 전달하세요.
+
+</div>
 
 AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않습니다. 연결 앱 목록은 기기 안에서만 사용합니다. Android 15 에뮬레이터에서 Pickle 항목에 별도 테스트 앱을 연결해 실행, 텍스트 수신, 응답 공유 및 저장을 확인했습니다. 실제 피클·Muse 앱 자체는 테스트하지 않았습니다. 실제 서비스의 공유 지원은 버전과 기기에 따라 다릅니다.
 
@@ -42,9 +46,13 @@ AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않�
 
 **AI 관리 → Pickle 또는 Muse 앱 연결 → 연결 확인**에서 패키지 이름과 텍스트 수신 등록 상태를 확인하세요. **테스트 문장**을 선택하면 실제 프로젝트 내용을 쓰지 않고 전달 경로를 확인할 수 있습니다. 수신 등록은 앱에서 특정 채팅창이 열린다는 보장이 아닙니다.
 
+<div align="left">
+
 - 공유 메뉴가 없다면 글자를 길게 선택한 뒤 더보기에서 AIHub를 찾으세요. 텍스트 처리 메뉴를 지원하는 앱에서 사용할 수 있습니다.
 - 답변을 복사한 경우 **작업 → 붙여넣기 → 답변 저장 등 → AI 답변으로 저장**을 선택하세요. 버튼을 누를 때만 클립보드를 읽습니다.
 - 같은 프로젝트에서 30분 이내에 요청한 마지막 AI를 출처 목록 맨 위에 표시합니다. 앱이 다시 시작되면 표시가 초기화됩니다. 실제 출처는 직접 확인하세요.
+
+</div>
 
 ### 검색·복원·비교
 
@@ -61,8 +69,12 @@ AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않�
 
 브라우저나 메신저에서 글을 선택한 뒤 **공유 → AIHub**를 누르세요. 미리보기에 표시된 프로젝트를 확인하고 **초안에 추가** 또는 **답변 저장 등 → 초안 교체**를 선택하세요. 기존 글이 있었다면 **실행 취소**로 이전 초안을 복구할 수 있습니다.
 
+<div align="left">
+
 - **요청만 복사**를 누르면 서비스 창을 열지 않고 역할과 지침이 포함된 요청을 복사합니다.
 - **보관함 → 지침·초안·답변 내보내기**에서 현재 프로젝트를 일반 텍스트 파일로 저장할 수 있습니다. 계정과 설정은 포함되지 않습니다.
+
+</div>
 
 ### 템플릿으로 시작하기
 
@@ -102,35 +114,51 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 기본 아이콘은 오로라입니다. 설정에서 색상을 고르면 런처가 아이콘을 새로 표시합니다. 일부 런처는 홈 화면 바로가기를 다시 추가해야 할 수 있습니다.
 
+<div align="left">
+
 - **화면 모드**에서 시스템 자동, 라이트, 다크 중 하나를 고르세요. Android 12 이상은 하단바 흐림 효과를 지원합니다. 효과 줄이기도 가능합니다.
 - **창 너비 760dp 이상**에서는 AI 선택과 요청 편집이 좌우로 나뉩니다.
 - **위젯 · 빠른 실행**에서 실행할 AI를 선택하세요. 위젯은 설정에서, 타일은 Android 빠른 설정 편집에서 추가합니다.
+
+</div>
 
 <a id="privacy"></a>
 ## 데이터 관리
 
 앱은 유료 AI API를 호출하지 않습니다. 각 서비스의 계정과 이용 한도는 해당 서비스에서 관리합니다. 요청 전송과 답변 가져오기는 사용자가 직접 합니다.
 
+<div align="left">
+
 - 초안, 프로젝트 지침, 붙여넣은 답변은 앱 내부 저장소에 남습니다. 공유나 템플릿 적용 직전의 초안 한 개는 실행 취소용으로 기기에 저장되며 초안 삭제 시 함께 삭제됩니다. 복사 기록은 기본으로 꺼져 있습니다. 즐겨찾기와 기록은 프로젝트별로 각각 최근 20개까지 보관합니다. 복원 지점은 프로젝트마다 최근 10개를 보관하며 지점별로 초안과 AI 구성, 답변을 포함해 최대 25만 자입니다. 초안을 삭제해도 별도 저장한 복원 지점은 남습니다.
 - 복사한 요청은 Android 클립보드에 남을 수 있습니다. 비밀번호, API 키, 비공개 자료는 넣지 마세요.
 - 설정 백업에는 테마, 언어, 글꼴, 작업 유형만 포함합니다. 백업 JSON은 암호화되지 않습니다.
 - 업데이트 확인을 누르면 GitHub에 공개 릴리스 정보를 요청합니다. 설치 전 [릴리스의 SHA-256](https://github.com/WaraGe/AIHub/releases/latest)과 다운로드한 파일을 비교할 수 있습니다.
+
+</div>
 
 <details>
 <summary>빌드 및 서명 검증</summary>
 
 JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
+<div align="left">
+
 ~~~sh
 gradle :app:assembleRelease
 apksigner verify --print-certs AIHub-0.2.4.apk
 ~~~
 
+</div>
+
 서명 인증서 SHA-256
+
+<div align="left">
 
 ~~~text
 652c1c170f8e5c55fc3121a434527c974385e149442ff144015a817728bd411e
 ~~~
+
+</div>
 
 소스 변경 시 서명 전 APK를 빌드합니다. 별도로 서명한 APK가 dist에 추가되면 Android 15 설치·실행 테스트를 거쳐 인증서, 패키지 이름, 버전을 확인하고 GitHub Releases에 게시합니다. 개인키는 저장소에 포함하지 않습니다.
 
@@ -141,9 +169,13 @@ apksigner verify --print-certs AIHub-0.2.4.apk
 <details>
 <summary>기능 설계에 참고한 사용자 의견</summary>
 
+<div align="left">
+
 - [ChatGPT 프로젝트 찾기](https://www.reddit.com/r/ChatGPTcomplaints/comments/1qlmk00/)와 [Open WebUI 폴더 검색](https://github.com/open-webui/open-webui/discussions/27710)을 참고해 프로젝트 단위 검색을 넣었습니다.
 - [NextChat 편집 이력 요청](https://github.com/ChatGPTNextWeb/NextChat/issues/6130)을 참고해 사용자가 직접 남기는 복원 지점을 만들었습니다.
 - [Open WebUI 입력란과 미리보기](https://github.com/open-webui/open-webui/discussions/5024), [다중 모델 비교](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/multi-model-chats.mdx)를 AIHub의 수동 전달 방식에 맞췄습니다.
+
+</div>
 
 </details>
 
