@@ -1,23 +1,213 @@
 package com.ukbuild.aihub;
-import android.app.*; import android.os.*; import android.content.*; import android.content.res.Configuration; import android.net.Uri; import android.graphics.Color; import android.graphics.drawable.GradientDrawable; import android.view.*; import android.widget.*;
+
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.net.URI;
+
 public class MainActivity extends Activity {
- String[] names={"ChatGPT","Gemini","Claude","Muse","Pickle","Codex"}; String[] urls={"https://chatgpt.com/","https://gemini.google.com/","https://claude.ai/","","","https://chatgpt.com/codex"}; int[] accents={0xff10a37f,0xff4285f4,0xffc6815c,0xff9c77dd,0xff77a943,0xff888888}; boolean[] selected=new boolean[6]; LinearLayout root; EditText prompt; int fg,bg,surface; android.content.SharedPreferences prefs;
- int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);} 
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("hub",0);for(int i=0;i<6;i++)selected[i]=prefs.getBoolean("sel"+i,i<2);show();}
- GradientDrawable shape(int c,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(20));d.setStroke(dp(1),stroke);return d;}
- TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(fg);t.setPadding(dp(12),dp(10),dp(12),dp(10));return t;}
- void show(){boolean dark=prefs.getBoolean("dark",(getResources().getConfiguration().uiMode&48)==32);fg=dark?Color.WHITE:0xff171717;bg=dark?0xff000000:0xffffffff;surface=dark?0xff191919:0xfff5f5f5;getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(32),dp(16),dp(32));root.setBackgroundColor(bg);scroll.addView(root);setContentView(scroll);root.addView(label("AIHub  ·  0.1.0",30));root.addView(label("All your AI. One workspace.",15));root.addView(label("기존 구독 사용 · 유료 API 미사용",14));int cols=getResources().getConfiguration().screenWidthDp>=700?3:2;LinearLayout row=null;for(int i=0;i<6;i++){final int k=i;if(i%cols==0){row=new LinearLayout(this);root.addView(row);}TextView tile=label(names[i]+"\n"+(i==3||i==4?"연결 설정 필요":"공식 웹 열기")+"\n"+(selected[i]?"✓ 선택됨":"선택")+" · "+prefs.getString("role"+i,"자유 역할"),16);tile.setBackground(shape(surface,selected[i]?accents[i]:0xff777777));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(128),1);p.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(tile,p);tile.setOnClickListener(v->{save();selected[k]=!selected[k];prefs.edit().putBoolean("sel"+k,selected[k]).apply();show();});tile.setOnLongClickListener(v->{open(k);return true;});}root.addView(label("공통 작업 공간",22));
- button("작업 유형 · "+prefs.getString("task","자유 요청"),()->chooseTask());
- button("AI별 역할 설정",()->chooseAgent());
- button("협업 방식 · "+prefs.getString("mode","개별 요청"),()->chooseMode());
- button("Muse / Pickle / 사용자 연결 설정",()->configure());prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(0xff888888);prompt.setHint("AI에게 요청할 내용을 입력하세요");prompt.setMinLines(4);prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(surface,0xff777777));prompt.setText(prefs.getString("draft",""));root.addView(prompt);button("요청 복사 및 AI 선택",()->{save();String s=prompt.getText().toString();if(s.trim().isEmpty()){toast("요청을 입력하세요");return;}java.util.ArrayList<String> list=new java.util.ArrayList<>();java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();for(int i=0;i<6;i++)if(selected[i]){list.add(names[i]);ids.add(i);}if(list.isEmpty()){toast("AI를 선택하세요");return;}new AlertDialog.Builder(this).setTitle("공식 서비스에서 붙여넣기").setItems(list.toArray(new String[0]),(d,w)->{int k=ids.get(w);String role=prefs.getString("role"+k,"자유 역할");String request="작업 유형: "+prefs.getString("task","자유 요청")+"\n역할: "+role+"\n협업 방식: "+prefs.getString("mode","개별 요청")+"\n\n"+s;((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("AIHub",request));open(k);}).show();});button("AI 바로 열기",()->new AlertDialog.Builder(this).setTitle("AI 선택").setItems(names,(d,w)->open(w)).show());button("설정 · 테마 전환",()->{save();prefs.edit().putBoolean("dark",!dark).apply();show();});button("작업 기록 삭제",()->new AlertDialog.Builder(this).setMessage("저장된 요청 초안을 삭제할까요?").setPositiveButton("삭제",(d,w)->{prefs.edit().remove("draft").apply();show();}).setNegativeButton("취소",null).show());root.addView(label("자동 전송·응답 수집은 미지원. 계정 로그인은 공식 브라우저에서 진행합니다.",13));}
- void button(String s,Runnable r){TextView t=label(s,16);t.setGravity(Gravity.CENTER);t.setBackground(shape(surface,0xff888888));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(52));p.topMargin=dp(10);root.addView(t,p);t.setOnClickListener(v->r.run());}
- void save(){if(prompt!=null)prefs.edit().putString("draft",prompt.getText().toString()).apply();} protected void onPause(){save();super.onPause();} void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
- String[] tasks={"자유 요청","코딩","자료 조사","문서 작성","번역","디자인","데이터 분석","오류 해결","학습","기획","아이디어","코드 검토","일상 질문","직접 입력"};
- void chooseTask(){save();new AlertDialog.Builder(this).setTitle("작업 유형 선택").setItems(tasks,(d,w)->{if(w==tasks.length-1)editValue("task","작업 유형");else{prefs.edit().putString("task",tasks[w]).apply();show();}}).show();}
- void chooseAgent(){save();new AlertDialog.Builder(this).setTitle("역할을 지정할 AI").setItems(names,(d,w)->{String[] roles={"자유 역할","작업 수행","자료 조사","코딩","검토","반론 및 검증","요약","번역","직접 입력"};new AlertDialog.Builder(this).setTitle(names[w]+" 역할").setItems(roles,(a,b)->{if(b==roles.length-1)editValue("role"+w,"역할 직접 입력");else{prefs.edit().putString("role"+w,roles[b]).apply();show();}}).show();}).show();}
- void chooseMode(){save();String[] modes={"개별 요청","동일 질문 비교","역할 분담","순차 검토","자유 협업"};new AlertDialog.Builder(this).setTitle("협업 방식 (수동 전달)").setItems(modes,(d,w)->{prefs.edit().putString("mode",modes[w]).apply();show();}).show();}
- void editValue(String key,String title){EditText e=new EditText(this);e.setSingleLine(true);e.setText(prefs.getString(key,""));new AlertDialog.Builder(this).setTitle(title).setView(e).setPositiveButton("저장",(d,w)->{String value=e.getText().toString().trim();if(key.startsWith("url")&&!value.isEmpty()){Uri u=Uri.parse(value);if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null){toast("HTTPS 주소를 입력하세요");return;}}prefs.edit().putString(key,value).apply();show();}).setNegativeButton("취소",null).show();}
- void configure(){save();new AlertDialog.Builder(this).setTitle("공식 HTTPS 연결 주소").setItems(new String[]{"Muse","Pickle"},(d,w)->editValue("url"+(w+3),w==0?"Muse 주소":"Pickle 주소")).show();}
- void open(int i){String url=prefs.getString("url"+i,urls[i]);if(url.isEmpty()){toast("공식 연결 주소 확인 후 지원 예정");return;}try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(ActivityNotFoundException e){toast("브라우저를 설치하세요");}}
+    SharedPreferences p;
+    LinearLayout root;
+    ScrollView scroll;
+    EditText prompt;
+    boolean dark;
+    int fg,bg,card,accent,page;
+    String[] names={"ChatGPT","Gemini","Claude","Muse","Pickle","Codex"};
+    String[] links={"https://chatgpt.com/","https://gemini.google.com/","https://claude.ai/","","","https://chatgpt.com/codex"};
+    String[] themes={"시스템 자동","라이트","다크"};
+    String[] icons={"오로라","민트","라일락","코랄","오션","그래파이트"};
+    String[] tabs={"작업","AI 관리","설정"};
+    String[] modes={"개별 요청","동일 질문 비교","역할 분담","순차 검토","자유 협업"};
+    String defaults="자유 요청\n코딩\n자료 조사\n문서 작성\n번역\n디자인\n데이터 분석\n오류 해결\n학습\n기획\n아이디어\n코드 검토\n일상 질문";
+    String get(String k,String d){return p.getString(k,d);}
+    void put(String k,String s){p.edit().putString(k,s).apply();}
+    int num(String k){return p.getInt(k,0);}
+    void number(String k,int i){p.edit().putInt(k,i).apply();}
+    int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    public void onCreate(Bundle b){
+        super.onCreate(b);
+        p=getSharedPreferences("hub",0);
+        if(b!=null)page=b.getInt("page");
+        show();
+    }
+    protected void onSaveInstanceState(Bundle b){save();b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onPause(){save();super.onPause();}
+    void save(){if(prompt!=null)put("draft",prompt.getText().toString());}
+    GradientDrawable shape(int color,int stroke){
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(color);d.setCornerRadius(dp(22));d.setStroke(dp(1),stroke);return d;
+    }
+    TextView label(String s,int size){
+        TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(fg);t.setText(s);
+        t.setPadding(dp(14),dp(12),dp(14),dp(12));
+        if(size>=20)t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+    LinearLayout row(){LinearLayout l=new LinearLayout(this);root.addView(l);return l;}
+    void cell(LinearLayout l,View v){
+        LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(0,-2,1);
+        a.setMargins(dp(3),dp(4),dp(3),dp(4));l.addView(v,a);
+    }
+    TextView action(String title,Runnable call){
+        TextView t=label(title,15);t.setMinHeight(dp(50));t.setGravity(Gravity.CENTER);
+        t.setBackground(shape(card,0));t.setOnClickListener(v->{save();call.run();});return t;
+    }
+    void button(String title,Runnable call){cell(row(),action(title,call));}
+    interface Pick {void run(int i);}
+    interface Input {boolean run(String s);}
+    AlertDialog.Builder dialog(String title){
+        return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(title);
+    }
+    void display(AlertDialog d){d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
+    void choose(String title,String[] options,Pick fun){
+        display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton("취소",null).create());
+    }
+    void edit(String title,String old,boolean multi,Input fun){
+        EditText e=new EditText(this);e.setTextColor(fg);e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
+        e.setPadding(dp(24),dp(16),dp(24),dp(16));
+        AlertDialog d=dialog(title).setView(e).setNegativeButton("취소",null).setPositiveButton("저장",null).create();
+        display(d);d.getButton(-1).setOnClickListener(v->{
+            String s=e.getText().toString().trim();
+            if(s.isEmpty()||!fun.run(s)){e.setError("입력 내용을 확인하세요");return;}
+            d.dismiss();show();
+        });
+    }
+    void confirm(String title,Runnable r){
+        display(dialog(title).setPositiveButton("삭제",(d,i)->{r.run();show();}).setNegativeButton("취소",null).create());
+    }
+    void show(){
+        int y=scroll==null?0:scroll.getScrollY();
+        prompt=null;
+        dark=num("theme")==2||(num("theme")==0&&(getResources().getConfiguration().uiMode&48)==32);
+        bg=dark?Color.BLACK:Color.WHITE;fg=dark?Color.WHITE:0xff121214;
+        card=dark?0xff19191d:0xfff4f5f8;accent=dark?0xff9ba9ff:0xff414ad1;
+        getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        LinearLayout frame=new LinearLayout(this);frame.setOrientation(1);frame.setBackgroundColor(bg);
+        frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+        scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);
+        root.setPadding(dp(14),dp(16),dp(14),dp(32));scroll.addView(root);
+        frame.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout nav=new LinearLayout(this);frame.addView(nav);
+        for(int i=0;i<tabs.length;i++){
+            int id=i;TextView t=action(tabs[i],()->{page=id;scroll=null;show();});
+            t.setPadding(0,dp(10),0,dp(10));
+            if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
+            cell(nav,t);
+        }
+        root.addView(label(page==0?"AIHub":tabs[page],31));
+        if(page==0)work();else if(page==1)manage();else settings();
+        setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
+    }
+    String name(int i){return i<6?names[i]:get("name"+i,"");}
+    String url(int i){return get("url"+i,i<6?links[i]:"");}
+    boolean selected(int i){return p.getBoolean("sel"+i,i<2);}
+    ArrayList<Integer> agents(boolean only){
+        ArrayList<Integer> ids=new ArrayList<>();
+        for(int i=0;i<6+num("extra");i++)if(!name(i).isEmpty()&&(!only||selected(i)))ids.add(i);
+        return ids;
+    }
+    void pick(boolean only,Pick fun){
+        ArrayList<Integer> ids=agents(only);if(ids.isEmpty()){toast("AI를 먼저 선택하세요");return;}
+        String[] items=new String[ids.size()];
+        for(int j=0;j<ids.size();j++)items[j]=name(ids.get(j))+"  ·  "+Uri.parse(url(ids.get(j))).getHost();
+        choose("서비스 선택",items,j->fun.run(ids.get(j)));
+    }
+    boolean valid(String s){
+        try{URI u=new URI(s);return "https".equalsIgnoreCase(u.getScheme())&&u.getHost()!=null&&u.getRawUserInfo()==null&&u.getRawQuery()==null&&u.getFragment()==null;}
+        catch(Exception e){return false;}
+    }
+    void open(int i,String request){
+        if(!valid(url(i))){toast("AI 관리에서 HTTPS 주소를 등록하세요");return;}
+        try{
+            if(request!=null){
+                ClipData clip=ClipData.newPlainText("AIHub",request);
+                PersistableBundle b=new PersistableBundle();b.putBoolean("android.content.extra.IS_SENSITIVE",true);
+                clip.getDescription().setExtras(b);
+                getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url(i))).addCategory(Intent.CATEGORY_BROWSABLE));
+        }catch(ActivityNotFoundException|SecurityException e){toast("연결할 브라우저를 확인하세요");}
+    }
+    void work(){
+        root.addView(label("기존 구독 사용  ·  유료 API 호출 없음",14));
+        String task=get("task","자유 요청");
+        button("작업 유형   ·   "+task,()->{
+            String[] options=get("tasks",defaults).split("\n+");
+            choose("작업 유형",options,j->{put("task",options[j]);show();});
+        });
+        int cols=getResources().getConfiguration().screenWidthDp>=700?3:2;
+        LinearLayout line=null;int n=0;
+        for(int i:agents(false)){
+            if(n++%cols==0)line=row();
+            boolean active=selected(i);
+            TextView t=action((active?"✓  ":"")+name(i)+"\n"+(valid(url(i))?get("role"+i,"자유 역할"):"주소 설정 필요"),()->{
+                p.edit().putBoolean("sel"+i,!active).apply();show();
+            });
+            t.setMinHeight(dp(90));t.setBackground(shape(active?(dark?0xff20233b:0xffeef0ff):card,active?accent:0));
+            t.setTextColor(active?accent:fg);t.setSelected(active);
+            t.setOnLongClickListener(v->{open(i,null);return true;});cell(line,t);
+        }
+        button("협업 방식   ·   "+get("mode",modes[0]),()->choose("수동 전달 방식",modes,i->{put("mode",modes[i]);show();}));
+        prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+        prompt.setHint("무엇을 같이 해볼까요?");prompt.setText(get("draft",""));prompt.setMinLines(4);
+        prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);
+        TextView send=action("요청 복사하고 AI 열기   ↗",()->{
+            if(get("draft","").trim().isEmpty()){toast("요청을 입력하세요");return;}
+            pick(true,i->open(i,"작업 유형: "+task+"\n역할: "+get("role"+i,"자유 역할")+"\n협업 방식: "+get("mode",modes[0])+"\n\n"+get("draft","")));
+        });
+        send.setBackground(shape(accent,0));send.setTextColor(bg);cell(row(),send);
+        button("AI 바로 열기",()->pick(false,i->open(i,null)));
+        root.addView(label("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.",13));
+        button("초안 삭제",()->confirm("현재 초안을 지울까요?",()->put("draft","")));
+    }
+    void manage(){
+        button("＋  AI 추가",()->edit("서비스 이름","",false,s->{
+            if(s.length()>35)return false;
+            int i=6+num("extra");
+            edit("HTTPS 주소 · 계정 정보 제외","https://",false,u->{
+                if(!valid(u))return false;
+                p.edit().putString("name"+i,s).putString("url"+i,u).putInt("extra",i-5).apply();return true;
+            });return true;
+        }));
+        button("작업 유형 편집",()->edit("한 줄에 한 가지씩 입력",get("tasks",defaults),true,s->{
+            String[] a=s.split("\n+");for(String t:a)if(t.trim().isEmpty())return false;
+            put("tasks",s);if(!Arrays.asList(a).contains(get("task","자유 요청")))put("task",a[0]);return true;
+        }));
+        for(int i:agents(false)){
+            root.addView(label(name(i),20));
+            button("역할   ·   "+get("role"+i,"자유 역할"),()->edit("AI 역할",get("role"+i,"자유 역할"),false,s->{put("role"+i,s);return true;}));
+            if(i==3||i==4||i>=6)button(url(i).isEmpty()?"연결 주소 등록":url(i),()->edit("HTTPS 주소",url(i),false,s->{if(!valid(s))return false;put("url"+i,s);return true;}));
+            if(i>=6)button("삭제",()->confirm(name(i)+" 삭제",()->p.edit().remove("name"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply()));
+        }
+    }
+    void settings(){
+        button("화면 모드   ·   "+themes[num("theme")],()->choose("화면 모드",themes,i->{number("theme",i);show();}));
+        root.addView(label("앱 아이콘",21));
+        LinearLayout l=null;
+        for(int i=0;i<6;i++){
+            if(i%2==0)l=row();
+            int j=i;TextView t=action((i==num("icon")?"✓ ":"")+icons[i],()->icon(j));
+            android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
+            d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
+        }
+        root.addView(label("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.1.1",14));
+    }
+    void icon(int id){
+        if(id==num("icon"))return;
+        PackageManager pm=getPackageManager();
+        try{
+            pm.setComponentEnabledSetting(new ComponentName(this,getPackageName()+".Icon"+id),1,1);
+            for(int i=0;i<6;i++)if(i!=id)pm.setComponentEnabledSetting(new ComponentName(this,getPackageName()+".Icon"+i),2,1);
+            number("icon",id);show();
+        }catch(RuntimeException e){toast("아이콘 변경을 완료하지 못했습니다");}
+    }
 }

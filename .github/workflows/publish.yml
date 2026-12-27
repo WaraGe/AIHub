@@ -1,0 +1,34 @@
+name: Publish signed APK
+on:
+  push:
+    branches: [main]
+    paths: ['dist/*.apk']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publish-aihub
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify certificate and publish new versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          for file in $(ls dist/AIHub-*.apk | sort -V); do
+            v=$(basename "$file" .apk)
+            v=${v#AIHub-}
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            if gh release view "v$v" >/dev/null 2>&1; then continue; fi
+            "$tools/apksigner" verify --print-certs "$file" > cert
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 652c1c170f8e5c55fc3121a434527c974385e149442ff144015a817728bd411e' cert
+            "$tools/aapt" dump badging "$file" > info
+            grep -F "package: name='com.ukbuild.aihub' " info | grep -F "versionName='$v'"
+            (cd dist && sha256sum "AIHub-$v.apk" > "AIHub-$v.apk.sha256")
+            gh release create "v$v" "$file" "$file.sha256" --target "$GITHUB_SHA" --title "AIHub $v" --notes-file "notes/$v.md"
+          done
