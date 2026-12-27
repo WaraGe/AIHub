@@ -10,14 +10,19 @@ def shell(*args):
 def shot(name):
     (output/(name+".png")).write_bytes(sp.check_output(["adb","exec-out","screencap","-p"]))
 def click(text,tap=True):
-    for _ in range(4):
+    for _ in range(7):
         time.sleep(.6)
-        shell("uiautomator","dump","/sdcard/test.xml")
-        page=shell("cat","/sdcard/test.xml")
+        shell("rm","-f","/sdcard/test.xml")
+        try:
+            shell("uiautomator","dump","/sdcard/test.xml")
+            page=shell("cat","/sdcard/test.xml")
+            tree=ET.fromstring(page)
+        except (sp.CalledProcessError,ET.ParseError):
+            continue
         (output/"last.xml").write_text(page)
-        for node in ET.fromstring(page).iter("node"):
+        for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소"] else text in label):
+            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap:shell("input","tap",(x+r)//2,(y+b)//2)
                 print("PASS",text,flush=True)
@@ -27,6 +32,7 @@ try:
     apks=sorted(Path("dist").glob("*.apk"),key=lambda p:list(map(int,re.findall(r"\d+",p.name))))
     for apk in [apks[0],apks[-1]]:
         print(adb("install","-r",apk))
+    assert "Success" in adb("install","-r","checks/receiver/out/receiver.apk")
     shell("wm","density","260")
     shell("wm","size","1280x1920")
     shell("am","start","-W","-n",pkg+"/.Icon0")
@@ -111,6 +117,31 @@ try:
     click("요청만 복사")
     click("chatgpt.com")
     click("공통 작업 공간",False)
+    click("AI 관리")
+    click("Pickle · 앱 연결")
+    click("설치된 앱 선택")
+    click("00 Share Receiver")
+    click("연결")
+    click("작업")
+    click("Pickle")
+    click("요청 복사하고 AI 열기")
+    click("Pickle")
+    shot("handoff")
+    click("복사 후 열기")
+    click("Launch OK",False)
+    shell("input","keyevent","4")
+    click("요청 복사하고 AI 열기")
+    click("Pickle")
+    click("앱에 공유")
+    click("Request arrived")
+    click("답변 저장 등")
+    click("AI 답변으로 저장")
+    click("Pickle")
+    click("답변 저장")
+    click("공통 작업 공간",False)
+    shell("input","swipe","1000","1560","1000","300","450")
+    click("ExampleReply42",False)
+    shot("reply")
     shell("am","force-stop",pkg)
     shell("wm","size","900x1800")
     shell("am","start","-W","-n",pkg+"/.Icon0")
