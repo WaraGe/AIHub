@@ -1,12 +1,18 @@
-name: Android beta build
-on: [push, workflow_dispatch]
+name: Build Android
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '*.gradle', '.github/workflows/build.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -14,9 +20,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:assembleDebug
-      - run: mv app/build/outputs/apk/debug/app-debug.apk AIHub-0.1.0-debug.apk
+      - run: gradle :app:assembleRelease
+      - run: |
+          cp app/build/outputs/apk/release/*unsigned.apk unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" apksigner.jar
       - uses: actions/upload-artifact@v4
         with:
-          name: AIHub-0.1.0-debug
-          path: AIHub-0.1.0-debug.apk
+          name: release-input
+          path: |
+            unsigned.apk
+            apksigner.jar
