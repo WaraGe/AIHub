@@ -1,0 +1,117 @@
+<div align="center">
+
+<p align="center">
+  <img src="docs/hero.svg" alt="AIHub — One prompt. Your choice of AI." width="100%">
+</p>
+
+<h3 align="center">Compare answers from multiple AI services in one project.</h3>
+
+[한국어](README.md) · **English**
+
+AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
+
+<p align="center">
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.3/AIHub-0.2.3.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
+</p>
+
+[Get started](#start) · [Appearance](#looks) · [Data](#privacy) · [English](#english)
+
+<a id="start"></a>
+
+## Get started
+
+Install the [latest APK](https://github.com/WaraGe/AIHub/releases/latest) on Android 9 or later. The 0.1.0 debug build used a different signature. Copy important drafts before uninstalling it, as uninstalling deletes local data. Releases from 0.1.1 share a certificate.
+
+### Use two apps in one project
+
+[Pickle](https://play.google.com/store/apps/details?id=com.pickle.client) and [Meta Muse](https://play.google.com/store/apps/details?id=com.facebook.aura) are default app targets. In Services, switch an existing web entry to its official app or connect another installed app.
+
+1. Select a service, write your prompt and choose **Copy and open**.
+2. Check the app and package in the preview. Android sharing is available only for apps that accept plain text. Otherwise paste and send the prompt yourself.
+3. Share the response back to AIHub or paste it into the project. Check the source and destination before saving.
+4. Compare replies or pass the first answer to another reviewer.
+
+AIHub does not read conversations in other apps or send prompts automatically. App associations stay on the device.
+
+### Search, restore and compare
+
+Search the current project or the entire library. Save a restore point before editing and keep a separate copy of replies you want to retain. Compare two or more replies side by side before requesting a combined review.
+
+Create up to 30 personal templates per device with eight fields each. Repeated fields need only one value. If you omit `{{draft}}`, AIHub appends the draft. Built-in templates cover summarization, fact checking, code review, comparison, editing and troubleshooting.
+
+Share text from a browser or messenger and choose whether to append or replace the draft. Export project instructions, drafts and answers as plain text. Accounts and settings are excluded.
+
+### Example: code review
+
+Assign implementation to ChatGPT and review to Claude. Paste the first response into the comparison view and choose the next reviewer to pass along the request and the code.
+
+| Tab | Tasks |
+| --- | --- |
+| Work | Select services, share a prompt and compare answers |
+| Services | Edit roles, HTTPS addresses and task types |
+| Library | Manage projects, drafts, favorites and optional copy history |
+| Settings | Customize appearance, widgets, backups and updates |
+
+## Android 15 screenshots
+
+| Tablet | Korean dark mode | Settings |
+| :---: | :---: | :---: |
+| ![작업 화면](docs/tablet.png) | ![한국어 다크 모드](docs/korean.png) | ![설정](docs/settings.png) |
+
+| Search | Target app | Saved reply |
+| :---: | :---: | :---: |
+| ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
+
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.2.3](https://github.com/WaraGe/AIHub/actions/runs/52126988744)
+
+<a id="looks"></a>
+
+## Appearance and shortcuts
+
+<img src="docs/icons.svg" width="100%" alt="오로라, 민트, 라일락, 코랄, 오션, 그래파이트">
+
+Aurora is the default icon. Some launchers require adding the shortcut again after you switch icons. Choose system, light or dark mode and reduce visual effects as needed. Android 12 and later support bottom bar blur.
+
+At 760 dp and wider, the service picker and editor appear side by side. Choose a service for the widget or add a tile from Android Quick Settings.
+
+<a id="privacy"></a>
+
+## Data
+
+AIHub uses your existing subscriptions. Services manage their own limits. Drafts, instructions and pasted answers stay in app storage. A local undo copy is cleared when the draft is deleted.
+
+Prompts can remain on the clipboard. Keep passwords, keys and confidential material out of prompts. The unencrypted settings backup contains only theme, language, font and task types. Update checks request public release information from GitHub. Compare the download with the [release SHA-256](https://github.com/WaraGe/AIHub/releases/latest).
+
+<details>
+<summary>Build and signature verification</summary>
+
+Use JDK 17, Gradle 8.9 and Android SDK 35.
+
+~~~sh
+gradle :app:assembleRelease
+apksigner verify --print-certs AIHub-0.2.3.apk
+~~~
+
+Signing certificate SHA-256
+
+~~~text
+652c1c170f8e5c55fc3121a434527c974385e149442ff144015a817728bd411e
+~~~
+
+[Build and device tests](https://github.com/WaraGe/AIHub/actions) · [Release notes](notes) · [References](docs/SOURCES.md)
+
+</details>
+
+<details>
+<summary>Design references</summary>
+
+[Project search](https://www.reddit.com/r/ChatGPTcomplaints/comments/1qlmk00/) · [Folder search](https://github.com/open-webui/open-webui/discussions/27710) · [Edit history](https://github.com/ChatGPTNextWeb/NextChat/issues/6130) · [Template fields](https://github.com/open-webui/open-webui/discussions/5024) · [Model comparison](https://github.com/open-webui/docs/blob/main/docs/features/chat-conversations/chat-features/multi-model-chats.mdx)
+
+</details>
+
+<a id="english"></a>
+
+[Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
+
+</div>

@@ -1,8 +1,12 @@
+<div align="center">
+
 <p align="center">
   <img src="docs/hero.svg" alt="AIHub — One prompt. Your choice of AI." width="100%">
 </p>
 
 <h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
+
+**한국어** · [English](README.en.md)
 
 <p align="center">
   AIHub는 요청과 답변을 프로젝트별로 정리하는 Android 앱입니다.<br>
@@ -143,3 +147,5 @@ Connect an installed app from Services, then use Android text sharing or copy an
 AIHub is an Android 9+ workspace for your existing AI subscriptions. Assign roles, save prompts by project, then copy a request into the service you choose. Paste replies back to compare them or request a second review. Share plain text to AIHub, preview it, and append it to your draft. Choose one of six prompt templates or turn an existing reply into a new draft. Export the current project as a text file from Library. AIHub does not call paid AI APIs or collect replies automatically.
 
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
+
+</div>
