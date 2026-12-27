@@ -33,20 +33,43 @@ public class MainActivity extends Activity {
     modes=new String[]{tr("개별 요청","Individual"),tr("동일 질문 비교","Compare"),tr("역할 분담","Divide roles"),tr("순차 검토","Review in order"),tr("자유 협업","Collaborate")};
     koTasks="자유 요청\n코딩\n자료 조사\n문서 작성\n번역\n디자인\n데이터 분석\n오류 해결\n학습\n기획\n아이디어\n코드 검토\n일상 질문";enTasks="Free request\nCoding\nResearch\nWriting\nTranslation\nDesign\nData analysis\nTroubleshooting\nLearning\nPlanning\nIdeas\nCode review\nEveryday";defaults=tr(koTasks,enTasks);
     }
-    String get(String k,String d){return p.getString(k,d);}
-    void put(String k,String s){p.edit().putString(k,s).apply();}
-    int num(String k){return p.getInt(k,0);}
-    void number(String k,int i){p.edit().putInt(k,i).apply();}
+    String mapped(String key){
+        return ProjectKeys.scoped(key)?ProjectKeys.prefix(project())+key:key;
+    }
+    String get(String k,String d){return p.getString(mapped(k),d);}
+    void put(String k,String s){p.edit().putString(mapped(k),s).apply();}
+    int num(String k){return p.getInt(mapped(k),0);}
+    void number(String k,int i){p.edit().putInt(mapped(k),i).apply();}
+    void migrateProjects(){
+        if(p.getBoolean("isolated25",false))return;
+        String[] projects=p.getString("projects","기본").split("\n");
+        SharedPreferences.Editor change=p.edit();
+        for(Map.Entry<String,?> e:p.getAll().entrySet()){
+            String name=e.getKey();
+            if(!ProjectKeys.scoped(name))continue;
+            Object value=e.getValue();
+            for(String pr:projects){
+                String dest=ProjectKeys.map(pr,name);
+                if(p.contains(dest))continue;
+                if(value instanceof Boolean)change.putBoolean(dest,(Boolean)value);
+                if(value instanceof Integer)change.putInt(dest,(Integer)value);
+                if(value instanceof String)change.putString(dest,(String)value);
+            }
+            change.remove(name);
+        }
+        change.putBoolean("isolated25",true).apply();
+    }
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     public void onCreate(Bundle b){
         super.onCreate(b);
         p=getSharedPreferences("hub",0);
         strings();
+        migrateProjects();
         if(!p.contains("tasks")&&!p.contains("rules20")){
             for(String en:enTasks.split("\n")){
                 String ko="rule/"+translatedToKo(en);
-                if(p.contains("rule/"+en)&&!p.contains(ko))put(ko,get("rule/"+en,""));
+                if(p.contains(mapped("rule/"+en))&&!p.contains(mapped(ko)))put(ko,get("rule/"+en,""));
             }
             number("rules20",1);
         }
@@ -79,6 +102,10 @@ public class MainActivity extends Activity {
     String mode(){return translated(get("mode",modes[0]),"개별 요청\n동일 질문 비교\n역할 분담\n순차 검토\n자유 협업","Individual\nCompare\nDivide roles\nReview in order\nCollaborate");}
     String task(){
         String v=get("task",tr("자유 요청","Free request"));
+        if(p.contains("tasks")){
+            String[] allowed=get("tasks",defaults).split("\n+");
+            if(!Arrays.asList(allowed).contains(v))return allowed[0];
+        }
         return p.contains("tasks")?v:translated(v,koTasks,enTasks);
     }
     String ruleKey(String task){
@@ -215,7 +242,7 @@ public class MainActivity extends Activity {
             String q=input.getText().toString().trim().toLowerCase(Locale.ROOT);
             if(q.isEmpty()){input.setError(tr("검색어를 입력하세요","Enter a keyword"));return;}
             ArrayList<String> labels=new ArrayList<>(),projects=new ArrayList<>(),texts=new ArrayList<>();
-            String[] names=which==-3?new String[]{project()}:get("projects","기본").split("\n");
+            String[] names=which==-3?new String[]{project()}:projectList(false);
             for(String pr:names){
                 String prefix="pr/"+pr+"/";
                 LinkedHashMap<String,String> items=new LinkedHashMap<>();
@@ -386,7 +413,25 @@ public class MainActivity extends Activity {
             runOnUiThread(()->toast(tr("내보냈습니다","Exported")));
         }).start();
     }
-    void save(){if(prompt!=null)local("draft",prompt.getText().toString());}
+    final Handler autosave=new Handler(Looper.getMainLooper());
+    final Runnable pendingSave=this::save;
+    void save(){
+        autosave.removeCallbacks(pendingSave);
+        if(prompt!=null&&!prompt.getText().toString().equals(local("draft")))
+            local("draft",prompt.getText().toString());
+    }
+    void watchDraft(EditText editor){
+        editor.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable s){
+                if(editor!=prompt)return;
+                autosave.removeCallbacks(pendingSave);
+                autosave.postDelayed(pendingSave,600);
+            }
+        });
+    }
+    protected void onDestroy(){autosave.removeCallbacks(pendingSave);super.onDestroy();}
     GradientDrawable shape(int color,int stroke){
         GradientDrawable d=new GradientDrawable();
         d.setColor(color);d.setCornerRadius(dp(22));d.setStroke(dp(1),stroke);return d;
@@ -430,6 +475,7 @@ public class MainActivity extends Activity {
         display(dialog(title).setPositiveButton(tr("삭제","Delete"),(d,i)->{r.run();show();}).setNegativeButton(tr("취소","Cancel"),null).create());
     }
     void show(){
+        autosave.removeCallbacks(pendingSave);
         int y=scroll==null?0:scroll.getScrollY();
         prompt=null;
         dark=num("theme")==2||(num("theme")==0&&(getResources().getConfiguration().uiMode&48)==32);
@@ -491,7 +537,7 @@ public class MainActivity extends Activity {
     }
     String name(int i){return i<6?names[i]:get("name"+i,"");}
     String url(int i){return get("url"+i,i<6?links[i]:"");}
-    boolean selected(int i){return p.getBoolean("sel"+i,i<2);}
+    boolean selected(int i){return p.getBoolean(key("sel"+i),i<2);}
     ArrayList<Integer> agents(boolean only){
         ArrayList<Integer> ids=new ArrayList<>();
         for(int i=0;i<6+num("extra");i++)if(!name(i).isEmpty()&&(!only||selected(i)))ids.add(i);
@@ -555,7 +601,7 @@ public class MainActivity extends Activity {
                         if(s.length()>35||s.matches(".*[\\p{Cntrl}\\p{Cf}].*"))return false;
                         for(int existing:agents(false))if(name(existing).equalsIgnoreCase(s))return false;
                         int k=6+num("extra");
-                        p.edit().putString("name"+k,s).putString("pkg"+k,id).putInt("extra",k-5).putBoolean("sel"+k,true).apply();
+                        p.edit().putString("name"+k,s).putString("pkg"+k,id).putInt("extra",k-5).putBoolean(key("sel"+k),true).apply();
                         return true;
                     });
                 }).create());
@@ -681,7 +727,7 @@ public class MainActivity extends Activity {
         ArrayList<Integer> chosen=new ArrayList<>();
         for(int i:agents(false))if(ids.contains(","+i+","))chosen.add(i);
         if(chosen.isEmpty()){toast(tr("등록한 AI가 없어졌어요","Saved services no longer available"));return;}
-        for(int i:agents(false))p.edit().putBoolean("sel"+i,chosen.contains(i)).apply();
+        for(int i:agents(false))p.edit().putBoolean(key("sel"+i),chosen.contains(i)).apply();
     }
     String request(int i){
         return instruction()+tr("작업 유형: ","Task: ")+task()+tr("\n역할: ","\nRole: ")+role(i)+tr("\n협업 방식: ","\nMode: ")+mode()+"\n\n"+local("draft");
@@ -715,7 +761,7 @@ public class MainActivity extends Activity {
             if(n++%cols==0)line=row();
             boolean active=selected(i);
             TextView t=action((active?"✓  ":"")+name(i)+"\n"+(!pkg(i).isEmpty()?role(i)+"\n"+destination(i):(valid(url(i))?role(i):tr("연결 설정 필요","Link service"))),()->{
-                p.edit().putBoolean("sel"+i,!active).apply();show();
+                p.edit().putBoolean(key("sel"+i),!active).apply();show();
             });
             t.setMinHeight(dp(90));t.setBackground(shape(active?(dark?0xff20233b:0xffeef0ff):card,active?accent:0));
             t.setTextColor(active?accent:fg);t.setSelected(active);
@@ -729,7 +775,7 @@ public class MainActivity extends Activity {
         }
         prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(split?8:4);prompt.setMaxLines(16);
-        prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);
+        prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);watchDraft(prompt);
         TextView send=action(tr("요청 복사하고 AI 열기   ↗","Copy and open AI   ↗"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
             pick(true,i->open(i,request(i)));
@@ -764,7 +810,7 @@ public class MainActivity extends Activity {
         button(tr("초안 삭제","Clear draft"),()->confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->p.edit().remove(key("draft")).remove(key("undo")).apply()));
         root=base;
     }
-    String project(){return get("project","기본");}
+    String project(){return p.getString("project","기본");}
     String key(String k){return "pr/"+project()+"/"+k;}
     String local(String k){return get(key(k),"");}
     void local(String k,String value){put(key(k),value);}
@@ -794,7 +840,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject o=new org.json.JSONObject(entry.substring(entry.indexOf('\n')+1));
             local("undo",local("draft"));local("draft",o.getString("text"));put("mode",o.getString("mode"));put("task",o.getString("task"));
             for(int i:agents(false)){
-                boolean use=o.has("ai"+i);p.edit().putBoolean("sel"+i,use).apply();
+                boolean use=o.has("ai"+i);p.edit().putBoolean(key("sel"+i),use).apply();
                 if(use)put("role"+i,o.getString("ai"+i));
             }
             page=0;scroll=null;show();
@@ -844,12 +890,27 @@ public class MainActivity extends Activity {
             cell(l,action(tr("삭제","Delete"),()->confirm(tr("답변 삭제","Delete reply"),()->local(k,""))));
         }
     }
+    String[] projectList(boolean archived){
+        ArrayList<String> list=new ArrayList<>();
+        for(String pr:get("projects","기본").split("\n"))
+            if(p.getBoolean(ProjectKeys.prefix(pr)+"archived",false)==archived)list.add(pr);
+        return list.toArray(new String[0]);
+    }
+    void archivedProjects(){
+        String[] names=projectList(true);
+        choose(tr("숨긴 프로젝트","Hidden projects"),names,i->display(dialog(names[i])
+            .setMessage(tr("목록에 복원하고 열까요?","Unhide and open this project?"))
+            .setPositiveButton(tr("복원","Restore"),(d,j)->{
+                p.edit().remove(ProjectKeys.prefix(names[i])+"archived").apply();
+                selectProject(names[i]);
+            }).setNegativeButton(tr("취소","Cancel"),null).create()));
+    }
     void projects(){
         LinearLayout bar=row();
         cell(bar,action(tr("통합 검색","Search projects"),this::searchProjects));
         cell(bar,action(tr("복원 지점","Checkpoints"),this::checkpoints));
         button(tr("프로젝트   ·   ","Project   ·   ")+displayProject(),()->{
-            String[] a=get("projects","기본").split("\n");
+            String[] a=projectList(false);
             String[] displayNames=a.clone();
             if(english)displayNames[0]="Default";
             choose(tr("프로젝트 전환","Switch project"),displayNames,i->selectProject(a[i]));
@@ -859,6 +920,13 @@ public class MainActivity extends Activity {
             if(s.length()>40||s.equalsIgnoreCase("Default")||s.contains("/")||Arrays.asList(list.split("\n")).contains(s))return false;
             put("projects",list+"\n"+s);selectProject(s);return true;
         }));
+        if(projectList(true).length>0)button(tr("숨긴 프로젝트","Hidden projects")+" · "+projectList(true).length,this::archivedProjects);
+        if(!project().equals("기본"))button(tr("이 프로젝트 숨기기","Hide this project"),()->display(dialog(displayProject())
+            .setMessage(tr("데이터는 유지하고 목록과 검색에서 숨깁니다.","Keep the data but hide it from the project list and search."))
+            .setPositiveButton(tr("숨기기","Hide"),(d,i)->{
+                p.edit().putBoolean(key("archived"),true).putString("project","기본").apply();
+                lastTarget=-1;scroll=null;show();
+            }).setNegativeButton(tr("취소","Cancel"),null).create()));
         button(tr("공통 지침 편집","Edit instructions"),()->edit(tr("모든 요청에 포함할 지침","Include in every request"),local("instruction"),true,s->{local("instruction",s);return true;}));
         if(!local("instruction").isEmpty()){
             root.addView(label(local("instruction"),14));
@@ -866,9 +934,10 @@ public class MainActivity extends Activity {
         }
         if(!project().equals("기본"))button(tr("프로젝트 삭제","Delete project"),()->confirm(tr("초안, 지침, 기록, 복원 지점도 삭제됩니다","Delete drafts, instructions, history and checkpoints too?"),()->{
             ArrayList<String> list=new ArrayList<>(Arrays.asList(get("projects","기본").split("\n")));
-            list.remove(project());put("projects",android.text.TextUtils.join("\n",list));
-            for(String k:p.getAll().keySet())if(k.startsWith(key("")))p.edit().remove(k).apply();
-            selectProject("기본");
+            list.remove(project());
+            SharedPreferences.Editor del=p.edit().putString("projects",android.text.TextUtils.join("\n",list)).putString("project","기본");
+            for(String k:p.getAll().keySet())if(k.startsWith(key("")))del.remove(k);
+            del.apply();lastTarget=-1;scroll=null;show();
         }));
         button(tr("복사 기록 보관   ·   ","Save history   ·   ")+(num("history")==1?tr("켬","On"):tr("끔","Off")),()->{number("history",1-num("history"));show();});
         root.addView(label(tr("각 목록은 최근 20개까지 이 기기에 보관합니다.","Up to 20 entries per list on this device."),13));
@@ -902,7 +971,7 @@ public class MainActivity extends Activity {
             if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
                 if(num("quick")==i+1)number("quick",0);
                 p.edit().remove("name"+i).remove("pkg"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply();
-                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/answer"+i).apply();
+                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/answer"+i).remove("pr/"+pr+"/sel"+i).remove("pr/"+pr+"/role"+i).apply();
             }));
         }
     }
@@ -976,13 +1045,13 @@ public class MainActivity extends Activity {
                 }
                 display(dialog(tr("테마, 언어, 글꼴, 작업 유형을 교체할까요?","Replace theme, language, font and tasks?"))
                     .setPositiveButton(tr("복원","Restore"),(d,i)->{
-                        editor.putString("tasks",tasks).putString("task",tasks.split("\n")[0]).apply();strings();show();
+                        editor.putString("tasks",tasks).putString(key("task"),tasks.split("\n")[0]).apply();strings();show();
                     }).setNegativeButton(tr("취소","Cancel"),null).create());
             }
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.2.4",19));
+        root.addView(label("AIHub  ·  0.2.5",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         button("GitHub Releases",this::releasePage);
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
@@ -1013,7 +1082,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.4","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.5","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;

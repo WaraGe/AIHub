@@ -24,6 +24,13 @@ public class Checks {
         }
         try{PromptForm.render("{{need}}","",vars);throw new AssertionError();}catch(IllegalArgumentException expected){}
         try{PromptForm.render("Hi","a".repeat(50000),vars);throw new AssertionError();}catch(IllegalArgumentException expected){}
-        System.out.println("29 checks passed");
+        for(String k:new String[]{"mode","task","auto","role0","sel35","rule/코딩"}){
+            check(!ProjectKeys.map("기본",k).equals(ProjectKeys.map("B",k)));
+        }
+        for(String k:new String[]{"tasks","url1","pkg2","language","projects","pr/project/draft","project","theme"}){
+            check(ProjectKeys.map("B",k).equals(k));
+        }
+        check(!ProjectKeys.prefix("ABC").startsWith(ProjectKeys.prefix("A")));
+        System.out.println("44 checks passed");
     }
 }
