@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
             }
             number("rules20",1);
         }
+        if(getLastNonConfigurationInstance() instanceof Session)session=(Session)getLastNonConfigurationInstance();
         if(b!=null)page=b.getInt("page");
         show();
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
@@ -86,10 +87,10 @@ public class MainActivity extends Activity {
         if(id>=0&&agents(false).contains(id)&&(!pkg(id).isEmpty()||valid(url(id))))open(id,null);
         else{page=0;scroll=null;show();}
     }
-    protected void onSaveInstanceState(Bundle b){save();b.putString("incoming",incoming);b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onSaveInstanceState(Bundle b){save();if(session==null)b.putString("incoming",incoming);b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onPause(){save();super.onPause();}
     String incoming;
-    String displayProject(){return project().equals("기본")?tr("기본","Default"):project();}
+    String displayProject(){if(session!=null)return tr("임시 작업","Temporary");return project().equals("기본")?tr("기본","Default"):project();}
     String role(int i){
         String r=get("role"+i,"");
         return r.isEmpty()||r.equals("Flexible")||r.equals("자유 역할")?tr("자유 역할","Flexible"):r;
@@ -457,7 +458,7 @@ public class MainActivity extends Activity {
     AlertDialog.Builder dialog(String title){
         return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(title);
     }
-    void display(AlertDialog d){d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
+    void display(AlertDialog d){if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
     void choose(String title,String[] options,Pick fun){
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
@@ -474,7 +475,72 @@ public class MainActivity extends Activity {
     void confirm(String title,Runnable r){
         display(dialog(title).setPositiveButton(tr("삭제","Delete"),(d,i)->{r.run();show();}).setNegativeButton(tr("취소","Cancel"),null).create());
     }
+    static final class Session {
+        final HashMap<String,String> data=new HashMap<>();
+        final HashSet<Integer> active=new HashSet<>();
+    }
+    Session session;
+    public Object onRetainNonConfigurationInstance(){save();return session;}
+    boolean secure(){return session!=null||num("privacy")==2;}
+    void applyProtection(){
+        if(secure())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(!secure()&&num("privacy")==0);
+    }
+    void privacyMenu(){
+        String[] options={tr("기본","Standard"),tr("최근 앱 미리보기 숨기기","Hide recent preview"),tr("화면 캡처 차단","Block capture")};
+        button(tr("화면 보호","Screen privacy")+" · "+options[num("privacy")],()->choose(tr("화면 보호","Screen privacy"),options,i->{
+            if(i==1&&Build.VERSION.SDK_INT<33){toast(tr("Android 13 이상에서 지원합니다","Requires Android 13"));return;}
+            number("privacy",i);show();
+        }));
+    }
+    void beginTemporary(){
+        display(dialog(tr("임시 작업","Temporary workspace"))
+            .setMessage(tr("일반 초안은 보존됩니다. 임시 요청과 답변은 AIHub에 파일로 저장하지 않으며 작업 종료나 프로세스 종료 시 사라집니다. 외부 서비스와 클립보드에는 기록이 남을 수 있습니다.",
+                "Your project stays intact. Temporary drafts and replies live in memory until you end the session or the process stops. External apps and the clipboard may keep copies."))
+            .setPositiveButton(tr("시작","Start"),(d,w)->{
+                ArrayList<Integer> selected=agents(true);
+                prompt=null;incoming=null;lastTarget=-1;session=new Session();session.active.addAll(selected);
+                page=0;scroll=null;show();
+            }).setNegativeButton(tr("취소","Cancel"),null).create());
+    }
+    void finishTemporary(){
+        display(dialog(tr("임시 요청과 답변을 모두 지울까요?","Discard temporary work?"))
+            .setPositiveButton(tr("작업 종료","End session"),(d,w)->{
+                autosave.removeCallbacks(pendingSave);prompt=null;incoming=null;lastTarget=-1;
+                session.data.clear();session.active.clear();session=null;
+                setIntent(new Intent(this,MainActivity.class));page=0;scroll=null;show();
+            }).setNegativeButton(tr("취소","Cancel"),null).create());
+    }
+    void temporaryWork(){
+        button(tr("임시 작업 종료","End temporary session"),this::finishTemporary);
+        root.addView(label(tr("메모리에서만 유지 · 화면 캡처 차단 · 프로젝트 지침 제외","Memory only · Capture blocked · No project instructions"),14));
+        prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+        prompt.setHint(tr("임시 요청 입력","Temporary prompt"));prompt.setMinLines(4);prompt.setMaxLines(12);
+        prompt.setText(local("draft"));prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));
+        prompt.setBackground(shape(card,0));prompt.setSaveEnabled(false);
+        prompt.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        prompt.setImeOptions(prompt.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});
+        root.addView(prompt);watchDraft(prompt);
+        button(tr("요청 복사하고 AI 열기","Copy and open AI"),()->{
+            if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
+            pick(true,i->open(i,request(i)));
+        });
+        LinearLayout line=row();
+        cell(line,action(tr("AI 선택","Choose AI"),()->{
+            ArrayList<Integer> ids=agents(false);String[] list=new String[ids.size()];boolean[] checks=new boolean[list.length];
+            for(int n=0;n<list.length;n++){list[n]=name(ids.get(n));checks[n]=selected(ids.get(n));}
+            display(dialog(tr("임시 AI 선택","Temporary selection")).setMultiChoiceItems(list,checks,(a,j,on)->checks[j]=on)
+                .setPositiveButton(tr("적용","Apply"),(a,j)->{
+                    session.active.clear();for(int n=0;n<checks.length;n++)if(checks[n])session.active.add(ids.get(n));show();
+                }).setNegativeButton(tr("취소","Cancel"),null).create());
+        }));
+        cell(line,action(tr("붙여넣기","Paste text"),this::pasteText));
+        review();
+    }
     void show(){
+        applyProtection();
         autosave.removeCallbacks(pendingSave);
         int y=scroll==null?0:scroll.getScrollY();
         prompt=null;
@@ -488,6 +554,10 @@ public class MainActivity extends Activity {
         scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);
         root.setPadding(dp(14),dp(16),dp(14),dp(118));scroll.addView(root);
         frame.addView(scroll);
+        if(session!=null){
+            root.addView(label(tr("임시 작업","Temporary workspace"),28));
+            temporaryWork();setContentView(frame);ScrollView tmp=scroll;tmp.post(()->tmp.scrollTo(0,y));return;
+        }
         LinearLayout nav=new LinearLayout(this);glass(frame,nav,scroll);
         for(int i=0;i<tabs.length;i++){
             int id=i;TextView t=action(tabs[i],()->{page=id;scroll=null;show();});
@@ -537,7 +607,7 @@ public class MainActivity extends Activity {
     }
     String name(int i){return i<6?names[i]:get("name"+i,"");}
     String url(int i){return get("url"+i,i<6?links[i]:"");}
-    boolean selected(int i){return p.getBoolean(key("sel"+i),i<2);}
+    boolean selected(int i){if(session!=null)return session.active.contains(i);return p.getBoolean(key("sel"+i),i<2);}
     ArrayList<Integer> agents(boolean only){
         ArrayList<Integer> ids=new ArrayList<>();
         for(int i=0;i<6+num("extra");i++)if(!name(i).isEmpty()&&(!only||selected(i)))ids.add(i);
@@ -625,6 +695,7 @@ public class MainActivity extends Activity {
         display(builder.create());
     }
     void appSettings(int i){
+        if(session!=null){toast(tr("일반 작업에서 연결을 설정하세요","Configure outside temporary mode"));return;}
         ArrayList<String> choices=new ArrayList<>();
         ArrayList<Runnable> calls=new ArrayList<>();
         if(!pkg(i).isEmpty()){
@@ -730,11 +801,14 @@ public class MainActivity extends Activity {
         for(int i:agents(false))p.edit().putBoolean(key("sel"+i),chosen.contains(i)).apply();
     }
     String request(int i){
+        if(session!=null)return local("draft");
         return instruction()+tr("작업 유형: ","Task: ")+task()+tr("\n역할: ","\nRole: ")+role(i)+tr("\n협업 방식: ","\nMode: ")+mode()+"\n\n"+local("draft");
     }
     void work(){
         root.addView(label(tr("기존 구독 사용  ·  유료 API 호출 없음","Existing subscriptions  ·  No API calls"),14));
-        button(tr("프로젝트   ·   ","Project   ·   ")+displayProject(),()->{page=2;scroll=null;show();});
+        LinearLayout projectLine=row();
+        cell(projectLine,action(tr("프로젝트   ·   ","Project   ·   ")+displayProject(),()->{page=2;scroll=null;show();}));
+        cell(projectLine,action(tr("임시 작업","Temporary workspace"),this::beginTemporary));
         boolean split=getResources().getConfiguration().screenWidthDp>=760;
         LinearLayout base=root;
         LinearLayout pair=null;
@@ -812,8 +886,8 @@ public class MainActivity extends Activity {
     }
     String project(){return p.getString("project","기본");}
     String key(String k){return "pr/"+project()+"/"+k;}
-    String local(String k){return get(key(k),"");}
-    void local(String k,String value){put(key(k),value);}
+    String local(String k){return session==null?get(key(k),""):session.data.getOrDefault(k,"");}
+    void local(String k,String value){if(session==null)put(key(k),value);else session.data.put(k,value);}
     void selectProject(String name){
         save();prompt=null;put("project",name);scroll=null;show();
     }
@@ -830,6 +904,7 @@ public class MainActivity extends Activity {
         return data.toString();
     }
     void record(String group,String title){
+        if(session!=null)return;
         String k=key(group);
         SharedPreferences.Editor batch=p.edit();
         for(int i=19;i>0;i--)batch.putString(k+i,get(k+(i-1),""));
@@ -866,7 +941,7 @@ public class MainActivity extends Activity {
         for(int id:agents(false))if(!local("answer"+id).isEmpty())available++;
         if(available>=2)button(tr("답변 나란히 보기","Side by side"),this::compareReplies);
         root.addView(label(tr("답변 비교","Compare replies"),21));
-        root.addView(label(tr("답변을 직접 붙여넣으세요. 프로젝트별로 이 기기에 보관됩니다.","Paste replies here. Saved locally per project."),14));
+        if(session==null)root.addView(label(tr("답변을 직접 붙여넣으세요. 프로젝트별로 이 기기에 보관됩니다.","Paste replies here. Saved locally per project."),14));
         for(int i:agents(false)){
             String k="answer"+i,answer=local(k);
             if(!selected(i)&&answer.isEmpty())continue;
@@ -1051,8 +1126,9 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.2.5",19));
+        root.addView(label("AIHub  ·  0.2.6",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
+        privacyMenu();
         button("GitHub Releases",this::releasePage);
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
         LinearLayout tools=row();
@@ -1082,7 +1158,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.5","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.6","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
