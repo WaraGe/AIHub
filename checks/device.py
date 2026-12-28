@@ -154,6 +154,8 @@ try:
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/html","--es","android.intent.extra.HTML_TEXT","HTMLSample42","-p",pkg)
     click("HTMLSample42",False)
     click("취소")
+    click("공통 작업 공간",False)
+    assert "HTMLSample42" not in (output/"last.xml").read_text()
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","SharedExample","-n",pkg+"/.Share")
     click("공유받은 글",False)
     click("초안에 추가")

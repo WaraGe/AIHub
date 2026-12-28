@@ -38,4 +38,5 @@ jobs:
             gh release create "v$v" "$file" "$file.sha256" --target "$GITHUB_SHA" --title "AIHub $v" --notes-file "notes/$v.md"
           done
 
-# Recheck 0.3.0 with corrected UI selectors.
+# Run device checks again when the release workflow itself changes.
+
