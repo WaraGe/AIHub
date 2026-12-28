@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
-            incoming=state.preview;resumeEdit=state.edit;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
+            incoming=state.preview;resumeEdit=state.edit;fileRead=state.fileRead;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -198,9 +198,10 @@ public class MainActivity extends Activity {
             Intent pending=waitingShare;waitingShare=null;receive(pending);
         }else if(incoming==null&&resumeCompare!=null)restoreComparison();
     }
-    @Override protected void onStart(){super.onStart();foreground=true;}
+    @Override protected void onStart(){super.onStart();foreground=true;attachFileRead();}
     @Override protected void onStop(){
         foreground=false;
+        if(fileRead!=null)fileRead.owner=null;
         if(!isChangingConfigurations())cover();
         super.onStop();
     }
@@ -1091,6 +1092,7 @@ public class MainActivity extends Activity {
     static final class Retained {
         Comparison comparison;
         PendingEdit edit;
+        FileRead fileRead;
         ArrayDeque<String> queued;
         Intent waitingShare,waitingResult;
         int resultCode,resultKind;
@@ -1108,6 +1110,7 @@ public class MainActivity extends Activity {
         state.queued=new ArrayDeque<>(pendingTexts);
         if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
             ?new PendingEdit(editingShare):resumeEdit;
+        state.fileRead=fileRead;
         state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
@@ -2052,9 +2055,9 @@ public class MainActivity extends Activity {
         catch(ActivityNotFoundException ex){toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
     }
     private String readProject;
-    private boolean readingFile;
+    private FileRead fileRead;
     void chooseTextFile(){
-        if(readingFile){toast(tr("읽는 중입니다","Still reading"));return;}
+        if(fileRead!=null){toast(tr("읽는 중입니다","Still reading"));return;}
         display(dialog(tr("텍스트 파일 가져오기","Import text file")).setMessage(tr("UTF-8 텍스트 파일을 최대 5만 자까지 읽습니다. 미리 본 뒤 초안이나 답변으로 저장하세요.","Read up to 50,000 UTF-8 characters. Preview before adding to a draft or saving as a reply."))
             .setNegativeButton(tr("취소","Cancel"),null)
             .setPositiveButton(tr("파일 선택","Choose file"),(dlg,which)->{
@@ -2064,30 +2067,58 @@ public class MainActivity extends Activity {
                 catch(RuntimeException ex){readProject=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
             }).create());
     }
+    // The worker owns only the application resolver. The active screen attaches on the UI thread.
+    private static final class FileRead {
+        final String target;
+        MainActivity owner;
+        boolean ready;
+        String result;
+        FileRead(String target){this.target=target;}
+        void finish(String text){
+            if(ready)return;
+            ready=true;result=text;
+            if(owner!=null)owner.attachFileRead();
+        }
+        void start(android.content.ContentResolver resolver,Uri uri){
+            Handler ui=new Handler(Looper.getMainLooper());
+            new Thread(()->{
+                try(java.io.Reader reader=new java.io.InputStreamReader(resolver.openInputStream(uri),java.nio.charset.StandardCharsets.UTF_8.newDecoder())){
+                    char[] buffer=new char[4096];
+                    StringBuilder body=new StringBuilder();
+                    int count;
+                    while((count=reader.read(buffer))!=-1){
+                        body.append(buffer,0,count);
+                        if(body.length()>50001)throw new java.io.IOException();
+                    }
+                    if(body.length()>0&&body.charAt(0)==0xfeff)body.deleteCharAt(0);
+                    String text=body.toString();
+                    if(text.indexOf(0)>=0||text.length()>50000)throw new java.io.IOException();
+                    ui.post(()->finish(text));
+                }catch(Exception ex){ui.post(()->finish(null));}
+            },"ReadText").start();
+        }
+    }
+    private void attachFileRead(){
+        FileRead job=fileRead;
+        if(job==null||!foreground||isFinishing()||isDestroyed()||isChangingConfigurations())return;
+        job.owner=this;
+        if(!job.ready)return;
+        job.owner=null;fileRead=null;
+        if(session!=null||!project().equals(job.target)){
+            toast(tr("작업이 바뀌었습니다. 원래 프로젝트에서 파일을 다시 선택하세요","Workspace changed. Choose the file again in its original project."));
+            return;
+        }
+        if(job.result==null){
+            toast(tr("파일을 확인하세요 · UTF-8, 최대 5만 자","Check file · UTF-8, up to 50,000 characters"));
+            return;
+        }
+        // importText serializes a late file behind any already visible share.
+        importText(job.result);
+    }
     void readTextFile(Uri uri,String target){
-        readingFile=true;
-        new Thread(()->{
-            try(java.io.Reader reader=new java.io.InputStreamReader(getContentResolver().openInputStream(uri),java.nio.charset.StandardCharsets.UTF_8.newDecoder())){
-                char[] buffer=new char[4096];
-                StringBuilder body=new StringBuilder();
-                int count;
-                while((count=reader.read(buffer))!=-1){
-                    body.append(buffer,0,count);
-                    if(body.length()>50001)throw new java.io.IOException();
-                }
-                if(body.length()>0&&body.charAt(0)==0xfeff)body.deleteCharAt(0);
-                String text=body.toString();
-                if(text.indexOf(0)>=0||text.length()>50000)throw new java.io.IOException();
-                runOnUiThread(()->{
-                    readingFile=false;
-                    if(isFinishing()||isDestroyed()||session!=null||!project().equals(target)||incoming!=null)return;
-                    importText(text);
-                });
-            }catch(Exception ex){runOnUiThread(()->{
-                readingFile=false;
-                if(!isDestroyed()&&!isFinishing())toast(tr("파일을 확인하세요 · UTF-8, 최대 5만 자","Check file · UTF-8, up to 50,000 characters"));
-            });}
-        },"ReadText").start();
+        fileRead=new FileRead(target);
+        fileRead.start(getApplicationContext().getContentResolver(),uri);
+        attachFileRead();
     }
     private String pendingShare,attachmentProject;
     void shareChooser(Intent out){
