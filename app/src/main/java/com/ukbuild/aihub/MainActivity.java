@@ -1021,25 +1021,53 @@ public class MainActivity extends Activity {
         if(num("history")==1)record("recent",name(i)+" · "+java.text.DateFormat.getDateTimeInstance().format(new Date()));
     }
     void saveSharedReply(String text){
+        if(session!=null){chooseReplySource(text,null);return;}
+        String[] projects=projectList(false);
+        if(projects.length==1){chooseReplySource(text,projects[0]);return;}
+        String[] labels=projects.clone();
+        for(int n=0;n<projects.length;n++){
+            String pr=projects[n];
+            labels[n]=(pr.equals("기본")?tr("기본","Default"):pr)
+                +(pr.equals(project())?tr(" · 현재"," · Current"):"");
+        }
+        choose(tr("답변 저장 프로젝트","Save reply in project"),labels,n->chooseReplySource(text,projects[n]));
+    }
+    void chooseReplySource(String text,String target){
+        Session original=session;
+        if((target==null)!=(original!=null))return;
         ArrayList<Integer> ids=agents(false);
-        boolean recent=recentTarget();
+        boolean recent=recentTarget()&&(target==null||target.equals(project()));
         if(recent){ids.remove(Integer.valueOf(lastTarget));ids.add(0,lastTarget);}
         String[] labels=new String[ids.size()];
         for(int j=0;j<ids.size();j++)labels[j]=name(ids.get(j))+(j==0&&recent?tr(" · 최근 요청"," · Last request"):"");
-        choose(tr("답변을 준 AI 선택","Choose reply source"),labels,j->{
+        String title=target==null?displayProject():target.equals("기본")?tr("기본","Default"):target;
+        choose(tr("답변을 준 AI 선택","Choose reply source")+" · "+title,labels,j->{
+            if(session!=original)return;
             int id=ids.get(j);
             String k="answer"+id;
-            AlertDialog.Builder replyDialog=dialog(displayProject()+" · "+name(id)).setMessage(text)
-                .setPositiveButton(local(k).isEmpty()?tr("답변 저장","Save reply"):tr("기존 답변 교체","Replace reply"),(d,w)->{
-                    local(k,text);
-                    if(session!=null)session.active.add(id);
-                    page=0;scroll=null;show();toast(tr("답변을 저장했습니다","Reply saved"));
-                }).setNegativeButton(tr("취소","Cancel"),null);
-            if(!local(k).isEmpty())replyDialog.setNeutralButton(tr("답변에 이어 붙이기","Append reply"),(dlg,which)->{
-                String joined=local(k)+"\n\n"+text;
-                if(joined.length()>50000){toast(tr("합친 답변은 5만 자까지 가능합니다","Combined reply exceeds 50,000 characters"));return;}
-                local(k,joined);page=0;scroll=null;show();
-            });
+            String field=target==null?k:ProjectKeys.prefix(target)+k;
+            String old=target==null?local(k):p.getString(field,"");
+            if(old.equals(text)||old.endsWith("\n\n"+text)){
+                display(dialog(title+" · "+name(id)).setMessage(tr("이미 저장된 답변입니다","Reply already saved"))
+                    .setPositiveButton(tr("닫기","Close"),null).create());return;
+            }
+            android.content.DialogInterface.OnClickListener saveReply=(dlg,which)->{
+                if(session!=original||!agents(false).contains(id)||
+                    (target!=null&&!Arrays.asList(projectList(false)).contains(target))||
+                    !old.equals(target==null?local(k):p.getString(field,""))){
+                    toast(tr("저장 위치가 바뀌었습니다. 다시 선택하세요","Destination changed. Select again."));return;
+                }
+                String next=which==AlertDialog.BUTTON_NEUTRAL?old+"\n\n"+text:text;
+                if(next.length()>50000){toast(tr("합친 답변은 5만 자까지 가능합니다","Combined reply exceeds 50,000 characters"));return;}
+                if(target==null){local(k,next);original.active.add(id);}
+                else p.edit().putString(field,next).apply();
+                if(target==null||target.equals(project())){page=0;scroll=null;show();}
+                toast(title+" · "+name(id)+tr(" 답변 저장 완료"," reply saved"));
+            };
+            AlertDialog.Builder replyDialog=dialog(title+" · "+name(id)).setMessage(text)
+                .setPositiveButton(old.isEmpty()?tr("답변 저장","Save reply"):tr("기존 답변 교체","Replace reply"),saveReply)
+                .setNegativeButton(tr("취소","Cancel"),null);
+            if(!old.isEmpty())replyDialog.setNeutralButton(tr("답변에 이어 붙이기","Append reply"),saveReply);
             display(replyDialog.create());
         });
     }
