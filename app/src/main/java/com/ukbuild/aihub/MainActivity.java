@@ -1282,7 +1282,7 @@ public class MainActivity extends Activity {
             if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
                 dragging=false;
                 int target=Math.round(at(e.getX()));
-                if(action==MotionEvent.ACTION_UP && target!=selected && e.getY()>=0 && e.getY()<getHeight()){
+                if(action==MotionEvent.ACTION_UP && target!=selected && e.getX()>=0 && e.getX()<getWidth() && e.getY()>=0 && e.getY()<getHeight()){
                     dragOrigin=position;getChildAt(target).performClick();dragOrigin=-1;
                 }else settle();
             }

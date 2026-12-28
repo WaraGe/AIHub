@@ -61,6 +61,22 @@ try:
     click("Individual")
     click("Individual",False)
     shot("tablet")
+    def tab_center(title):
+        tree=ET.fromstring((output/"last.xml").read_text())
+        bounds=[list(map(int,re.findall(r"\d+",n.get("bounds")))) for n in tree.iter("node")
+                if n.get("text")==title and n.get("clickable")=="true"]
+        x,y,r,b=max(bounds,key=lambda a:a[1])
+        return (x+r)//2,(y+b)//2
+    work_tab=tab_center("Work")
+    settings_tab=tab_center("Settings")
+    shell("input","swipe",*work_tab,1278,work_tab[1],550)
+    click("Workspace",False)
+    shell("input","swipe",*work_tab,*settings_tab,550)
+    click("Check for updates",False)
+    shell("input","swipe",*settings_tab,*work_tab,550)
+    click("Workspace",False)
+    click("Individual",False)
+    print("PASS outside release and bidirectional tab drags",flush=True)
     click("Services")
     click("Add AI",False)
     click("Library")
