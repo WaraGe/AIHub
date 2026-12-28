@@ -1293,13 +1293,16 @@ public class MainActivity extends Activity {
         }
     }
     static final String REPO="https://github.com/WaraGe/AIHub/releases/latest";
+    private boolean checking;
     void updates(){
+        if(checking){toast(tr("이미 확인 중입니다","Already checking"));return;}
+        checking=true;
         toast(tr("버전 확인 중","Checking version"));
         new Thread(()->{
             javax.net.ssl.HttpsURLConnection c=null;
             try{
                 c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.github.com/repos/WaraGe/AIHub/releases/latest").openConnection();
-                c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(false);
+                c.setUseCaches(false);c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(false);
                 c.setRequestProperty("User-Agent","AIHub-Android");
                 if(c.getResponseCode()!=200)throw new java.io.IOException();
                 StringBuilder data=new StringBuilder();
@@ -1307,18 +1310,43 @@ public class MainActivity extends Activity {
                     char[] buf=new char[4096];int count;
                     while((count=r.read(buf))!=-1){data.append(buf,0,count);if(data.length()>250000)throw new java.io.IOException();}
                 }
-                String remote=new org.json.JSONObject(data.toString()).getString("tag_name");
+                org.json.JSONObject release=new org.json.JSONObject(data.toString());
+                String remote=release.getString("tag_name");
+                String notes=release.optString("body","").trim();
+                String summary=notes.length()>1800?notes.substring(0,1800)+"…":notes;
+                org.json.JSONArray assets=release.getJSONArray("assets");
+                String file="AIHub-"+remote.replaceFirst("^v","")+".apk";
+                String expected="https://github.com/WaraGe/AIHub/releases/download/"+remote+"/"+file;
+                String hash="";
+                for(int index=0;index<assets.length();index++){
+                    org.json.JSONObject item=assets.getJSONObject(index);
+                    if(file.equals(item.optString("name"))&&expected.equals(item.optString("browser_download_url"))&&item.optLong("size")>0&&item.optString("digest").matches("sha256:[a-f0-9]{64}"))
+                        hash=item.getString("digest").substring(7);
+                }
+                String digest=hash;
                 String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
                 boolean newer=Version.compare(remote,current)>0;
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
-                    if(!newer){toast(tr("현재 버전이 최신입니다","Up to date"));return;}
-                    display(dialog("AIHub "+remote).setMessage(current+" → "+remote)
-                        .setPositiveButton(tr("업데이트","Update"),(d,i)->releasePage())
-                        .setNegativeButton(tr("나중에","Later"),null).create());
+                    String message=current+" → "+remote+"\n\n"+summary;
+                    if(!digest.isEmpty())message+="\n\nSHA-256\n"+digest;
+                    AlertDialog.Builder info=dialog(newer?"AIHub "+remote:tr("사용 가능한 새 버전 없음","No newer release"))
+                        .setMessage(message)
+                        .setNeutralButton(tr("릴리스 보기","Releases"),(d,i)->releasePage())
+                        .setNegativeButton(tr("닫기","Close"),null);
+                    if(newer&&!digest.isEmpty())info.setPositiveButton(tr("APK 다운로드","Download APK"),(d,i)->{
+                        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(expected)).addCategory(Intent.CATEGORY_BROWSABLE));}
+                        catch(RuntimeException unavailable){releasePage();}
+                    });
+                    display(info.create());
                 });
-            }catch(Exception e){runOnUiThread(()->toast(tr("확인 실패 · GitHub에서 직접 확인하세요","Check failed. See GitHub.")));}
-            finally{if(c!=null)c.disconnect();}
+            }catch(Exception e){runOnUiThread(()->{
+                if(!isDestroyed()&&!isFinishing())display(dialog(tr("업데이트 확인 실패","Update check failed"))
+                    .setMessage(tr("네트워크 상태 또는 GitHub 요청 제한을 확인하세요.","Check connectivity or GitHub request limits."))
+                    .setPositiveButton(tr("릴리스 보기","Releases"),(d,i)->releasePage())
+                    .setNegativeButton(tr("닫기","Close"),null).create());
+            });}
+            finally{if(c!=null)c.disconnect();runOnUiThread(()->checking=false);}
         }).start();
     }
     void releasePage(){
@@ -1440,7 +1468,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.3.4",19));
+        root.addView(label("AIHub  ·  0.3.5",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1478,7 +1506,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.4","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.5","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
@@ -1490,3 +1518,4 @@ public class MainActivity extends Activity {
         }catch(RuntimeException e){toast(tr("아이콘 변경을 완료하지 못했습니다","Could not change icon"));}
     }
 }
+

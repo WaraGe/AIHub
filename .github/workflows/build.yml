@@ -13,6 +13,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify latest published APK against the checked-in file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(gh release view --json tagName --jq .tagName)
+          [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="AIHub-${v#v}.apk"
+          gh release download "$v" --pattern "$file" --dir "$RUNNER_TEMP"
+          cmp "dist/$file" "$RUNNER_TEMP/$file"
+          sha256sum "dist/$file"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,3 +45,4 @@ jobs:
           path: |
             unsigned.apk
             apksigner.jar
+
