@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
-            incoming=state.preview;resumeEdit=state.edit;fileRead=state.fileRead;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
+            incoming=state.preview;resumeEdit=state.edit;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -91,14 +91,12 @@ public class MainActivity extends Activity {
         show();
         if(b!=null&&(session==null||!session.restarted)){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(useLock()){
-            if(b!=null)exportKey=b.getString("export");
             cover();
             if(b==null)receive(getIntent());
             return;
         }
         if(b==null)receive(getIntent());
         else{
-            exportKey=b.getString("export");
             if(incoming!=null)preview();
             else if(resumeCompare!=null)restoreComparison();
         }
@@ -115,7 +113,7 @@ public class MainActivity extends Activity {
         if(id>=0&&agents(false).contains(id)&&(!pkg(id).isEmpty()||valid(url(id))))open(id,null);
         else{page=0;scroll=null;show();}
     }
-    protected void onSaveInstanceState(Bundle b){save();b.putBoolean("temporaryMode",session!=null);if(session==null)b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onSaveInstanceState(Bundle b){save();b.putBoolean("temporaryMode",session!=null);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     private boolean locked,foreground;
     private View shield;
     private CancellationSignal auth;
@@ -934,24 +932,50 @@ public class MainActivity extends Activity {
         try{writeClipboard(s);}catch(SecurityException ex){toast(tr("복사 실패","Copy failed"));return;}
         rememberTarget(id);toast(tr("요청을 복사했습니다","Request copied"));
     }
-    String exportKey;
-    void exportProject(){
-        exportKey=key("");
-        Intent out=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain")
-            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"AIHub.txt");
-        try{startActivityForResult(out,72);}
-        catch(ActivityNotFoundException e){toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+    private static final class ProjectExport {
+        final String project,text;
+        ProjectExport(String project,String text){this.project=project;this.text=text;}
+        boolean allowed(String current,boolean temporary){return !temporary&&project.equals(current);}
     }
-    void writeProject(Uri uri){
-        if(!key("").equals(exportKey)){toast(tr("프로젝트를 다시 선택하세요","Select the project again"));return;}
+    private ProjectExport pendingExport;
+    void exportProject(){
+        if(session!=null)return;
+        if(pendingExport!=null){toast(tr("파일 선택을 먼저 마쳐 주세요","Finish choosing a file first"));return;}
         StringBuilder text=new StringBuilder(displayProject()).append("\n\n").append(instruction()).append(local("draft"));
-        for(int i:agents(false))if(!local("answer"+i).isEmpty())text.append("\n\n").append(name(i)).append("\n").append(local("answer"+i));
+        int replies=0;
+        for(int i:agents(false)){
+            String answer=local("answer"+i);
+            if(answer.isEmpty())continue;
+            text.append("\n\n").append(name(i)).append("\n").append(answer);
+            replies++;
+        }
+        ProjectExport snapshot=new ProjectExport(project(),text.toString());
+        String summary=tr("현재 초안과 지침, 저장된 답변 ","Current draft, instructions and saved replies · ")+replies+
+            tr("개를 일반 텍스트로 저장합니다. 이후 변경은 포함하지 않습니다."," will be saved as plain text. Later changes are excluded.");
+        display(dialog(tr("내보내기 · ","Export · ")+displayProject()).setMessage(summary)
+            .setPositiveButton(tr("저장","Save"),(d,i)->{
+                if(!snapshot.allowed(project(),session!=null)||pendingExport!=null)return;
+                Intent out=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"AIHub.txt");
+                pendingExport=snapshot;
+                try{startActivityForResult(out,72);}
+                catch(RuntimeException e){pendingExport=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+            }).setNegativeButton(tr("취소","Cancel"),null).create());
+    }
+    void finishExport(int result,Intent data){
+        ProjectExport snapshot=pendingExport;
+        pendingExport=null;
+        if(result!=RESULT_OK)return;
+        Uri uri=data==null?null:data.getData();
+        if(snapshot==null||!snapshot.allowed(project(),session!=null)||uri==null||!"content".equals(uri.getScheme())){
+            toast(tr("내보내기를 다시 시작하세요","Start the export again"));return;
+        }
         new Thread(()->{
             try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
-                out.write(text.toString().getBytes("UTF-8"));
+                out.write(snapshot.text.getBytes("UTF-8"));
             }catch(Exception e){runOnUiThread(()->toast(tr("저장 실패","Save failed")));return;}
             runOnUiThread(()->toast(tr("내보냈습니다","Exported")));
-        }).start();
+        },"WriteProject").start();
     }
     final Handler autosave=new Handler(Looper.getMainLooper());
     final Runnable pendingSave=this::save;
@@ -1093,6 +1117,7 @@ public class MainActivity extends Activity {
         Comparison comparison;
         PendingEdit edit;
         FileRead fileRead;
+        ProjectExport pendingExport;
         ArrayDeque<String> queued;
         Intent waitingShare,waitingResult;
         int resultCode,resultKind;
@@ -1110,7 +1135,7 @@ public class MainActivity extends Activity {
         state.queued=new ArrayDeque<>(pendingTexts);
         if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
             ?new PendingEdit(editingShare):resumeEdit;
-        state.fileRead=fileRead;
+        state.fileRead=fileRead;state.pendingExport=pendingExport;
         state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
@@ -1134,6 +1159,7 @@ public class MainActivity extends Activity {
                 "Your project stays intact. Temporary drafts and replies live in memory until you end the session or the process stops. External apps and the clipboard may keep copies."))
             .setPositiveButton(tr("시작","Start"),(d,w)->{
                 ArrayList<Integer> selected=agents(true);
+                pendingExport=null;
                 prompt=null;incoming=null;pendingTexts.clear();lastTarget=-1;session=new Session();session.active.addAll(selected);
                 page=0;scroll=null;show();
             }).setNegativeButton(tr("취소","Cancel"),null).create());
@@ -1922,7 +1948,7 @@ public class MainActivity extends Activity {
         }));
         button(tr("복사 기록 보관   ·   ","Save history   ·   ")+(num("history")==1?tr("켬","On"):tr("끔","Off")),()->{number("history",1-num("history"));show();});
         root.addView(label(tr("각 목록은 최근 20개까지 이 기기에 보관합니다.","Up to 20 entries per list on this device."),13));
-        button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),()->display(dialog(tr("일반 텍스트 파일로 저장할까요?","Save as plain text?")).setPositiveButton(tr("저장","Save"),(d,i)->exportProject()).setNegativeButton(tr("취소","Cancel"),null).create()));
+        button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),this::exportProject);
         archive("star",tr("즐겨찾기","Favorites"));archive("recent",tr("복사 기록","History"));
     }
     void supplements(){
@@ -2193,9 +2219,9 @@ public class MainActivity extends Activity {
             }catch(RuntimeException e){toast(tr("파일에 접근할 수 없어요","Cannot access this file"));}
             return;
         }
-        if(result!=RESULT_OK||data==null||data.getData()==null||(code!=70&&code!=71&&code!=72))return;
+        if(code==72){finishExport(result,data);return;}
+        if(result!=RESULT_OK||data==null||data.getData()==null||(code!=70&&code!=71))return;
         Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
-        if(code==72){writeProject(uri);return;}
         String[] fields={"theme","font","language"};
         try{
             if(code==70){

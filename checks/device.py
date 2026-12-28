@@ -550,6 +550,25 @@ try:
     click("OtherDraft25",False)
     assert "PrivateSession26" not in (output/"last.xml").read_text()
     assert "AfterRestart56" not in (output/"last.xml").read_text()
+    click("보관함")
+    shell("input","swipe","1000","1440","1000","440","550")
+    click("지침·초안·답변 내보내기")
+    click("내보내기 · Isolated25",False)
+    click("저장")
+    click("AIHub.txt",False)
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("SAVE")
+    click("보관함",False)
+    exported=""
+    for _ in range(10):
+        time.sleep(.5)
+        path=shell("find","/storage/emulated/0","-name","AIHub.txt","2>/dev/null","||","true").strip()
+        if path:
+            exported=shell("cat",path)
+            if "OtherDraft25" in exported:break
+    assert path and "OtherDraft25" in exported and "Isolated25" in exported
+    assert not any(x in exported for x in ("AIHubTest42","LateReply39","PrivateSession26","AfterRestart56","TargetOnly41"))
+    print("PASS exported file contains only confirmed project data",flush=True)
     click("설정")
     click("화면 보호")
     click("최근 앱 미리보기 숨기기")
