@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · wait for clipboard overlay and tap the sharesheet tile
+# Last device recheck · dismiss PIN keyboard before checking authentication cancellation

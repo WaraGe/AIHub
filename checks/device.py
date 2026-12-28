@@ -530,7 +530,14 @@ try:
             click("잠금 해제")
             time.sleep(2)
             shell("input","keyevent","4")
+            time.sleep(1)
+            # Back first dismisses the PIN keyboard on some SystemUI versions.
+            shell("uiautomator","dump","/sdcard/prompt.xml")
+            auth_page=shell("cat","/sdcard/prompt.xml")
+            if "com.android.systemui" in auth_page and "AIHub 잠금 해제" in auth_page:
+                shell("input","keyevent","4")
             click("AIHub 잠김",False)
+            assert "Hidden44" not in (output/"last.xml").read_text()
             click("잠금 해제")
             confirm_pin()
             click("Hidden44",False)
