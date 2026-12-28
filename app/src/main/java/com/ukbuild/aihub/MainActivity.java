@@ -1970,15 +1970,21 @@ public class MainActivity extends Activity {
             toast(text==null?tr("5만 자를 넘습니다. 선택을 줄이세요","Over 50,000 characters. Choose fewer replies."):tr("먼저 답변을 채택하세요","Accept a reply first"));
             decisions();return;
         }
+        android.content.DialogInterface.OnClickListener deliver=(dlg,which)->{
+            if(session!=original||!origin.equals(project())||!text.equals(acceptedText())){
+                toast(tr("선택이 바뀌었습니다. 다시 확인하세요","Selection changed. Review again."));return;
+            }
+            if(which==android.content.DialogInterface.BUTTON_NEUTRAL){
+                shareChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text));
+                return;
+            }
+            try{writeClipboard(text);toast(tr("채택한 답변을 복사했습니다","Accepted replies copied"));}
+            catch(SecurityException e){toast(tr("복사 실패","Copy failed"));}
+        };
         display(dialog(tr("채택한 답변 · ","Accepted replies · ")+displayProject()).setMessage(text)
             .setNegativeButton(tr("닫기","Close"),null)
-            .setPositiveButton(tr("복사","Copy"),(dlg,which)->{
-                if(session!=original||!origin.equals(project())||!text.equals(acceptedText())){
-                    toast(tr("선택이 바뀌었습니다. 다시 확인하세요","Selection changed. Review again."));return;
-                }
-                try{writeClipboard(text);toast(tr("채택한 답변을 복사했습니다","Accepted replies copied"));}
-                catch(SecurityException e){toast(tr("복사 실패","Copy failed"));}
-            }).create());
+            .setNeutralButton(tr("공유","Share"),deliver)
+            .setPositiveButton(tr("복사","Copy"),deliver).create());
     }
     void review(){
         List<Integer> reviewOrder=session==null?route():Collections.emptyList();
@@ -2439,4 +2445,3 @@ public class MainActivity extends Activity {
         }catch(RuntimeException e){toast(tr("아이콘 변경을 완료하지 못했습니다","Could not change icon"));}
     }
 }
-

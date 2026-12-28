@@ -33,6 +33,13 @@ public class Receiver extends Activity {
             });
         }
         String mime=getIntent().getType();
+        if("text/plain".equals(mime)&&message!=null&&message.contains("ChatGPT40.")){
+            StringBuilder expected=new StringBuilder("— ChatGPT —\nChatGPT40.");
+            for(int i=0;i<190;i++)expected.append("LongSentenceForTesting.");
+            button.setText(Intent.ACTION_SEND.equals(getIntent().getAction())&&message.equals(expected.toString())
+                ?"Accepted reply only":"Unexpected decision payload");
+            button.setOnClickListener(v->finish());
+        }
         if(multi){
             java.util.ArrayList<android.net.Uri> files=getIntent().getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             java.util.ArrayList<CharSequence> captions=getIntent().getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);

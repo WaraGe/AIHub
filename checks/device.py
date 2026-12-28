@@ -22,7 +22,7 @@ def click(text,tap=True):
         (output/"last.xml").write_text(page)
         for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
+            if (label.casefold()==text.casefold() if text in ["공유","SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap and text in ("Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)
@@ -684,8 +684,17 @@ try:
     click("채택한 답변 미리보기")
     click("ChatGPT40.",False)
     assert "Gemini40." not in (output/"last.xml").read_text()
-    click("닫기")
-    print("PASS accepted reply preview excludes rejected content",flush=True)
+    click("공유")
+    click("00 Share Receiver",False)
+    shell("input","keyevent","4")
+    click("답변 판단")
+    click("ChatGPT · 채택",False)
+    click("Gemini · 제외",False)
+    click("채택한 답변 미리보기")
+    click("공유")
+    click("00 Share Receiver")
+    click("Accepted reply only")
+    print("PASS cancelled share keeps decisions and receiver gets exact accepted reply",flush=True)
     click("답변 나란히 보기")
     click("비교")
     click("스크롤 위치 함께 맞추기")
@@ -837,4 +846,3 @@ try:
 finally:
     shot("last")
     (output/"crash.txt").write_text(adb("logcat","-b","crash","-d"))
-
