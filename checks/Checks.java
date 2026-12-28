@@ -38,6 +38,12 @@ public class Checks {
         check(ReplyDiff.common(java.util.Arrays.asList("A","a")).isEmpty());
         check(ReplyDiff.parts("你好。再见！").size()==2);
         check(ReplyDiff.common(java.util.Arrays.asList("A","A","B")).isEmpty());
-        System.out.println("50 checks passed");
+        check(ReplyDiff.changes("same","same").isEmpty());
+        check(ReplyDiff.changes("A\nB","A\nC").equals(java.util.Arrays.asList("  A","- B","+ C")));
+        check(ReplyDiff.changes("A\nA","A").equals(java.util.Arrays.asList("  A","- A")));
+        check(ReplyDiff.changes("A","A\n").equals(java.util.Arrays.asList("  A","+ ")));
+        check(ReplyDiff.changes("a\n".repeat(400),"b")==null);
+        check(ReplyDiff.changes("a\n".repeat(399),"b")!=null);
+        System.out.println("56 checks passed");
     }
 }

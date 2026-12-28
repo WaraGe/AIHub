@@ -34,4 +34,21 @@ final class ReplyDiff {
         }
         return all==null?Collections.emptySet():all;
     }
+
+    // Row prefixes are kept separate from user text. Bound the LCS table for large pastes.
+    static List<String> changes(String saved,String current){
+        if(saved.equals(current))return Collections.emptyList();
+        String[] a=saved.split("\n",402),b=current.split("\n",402);
+        if(a.length>400||b.length>400)return null;
+        int[][] keep=new int[a.length+1][b.length+1];
+        for(int i=a.length-1;i>=0;i--)for(int j=b.length-1;j>=0;j--)
+            keep[i][j]=a[i].equals(b[j])?1+keep[i+1][j+1]:Math.max(keep[i+1][j],keep[i][j+1]);
+        List<String> rows=new ArrayList<>();
+        for(int i=0,j=0;i<a.length||j<b.length;){
+            if(i<a.length&&j<b.length&&a[i].equals(b[j])){rows.add("  "+a[i++]);j++;}
+            else if(j==b.length||(i<a.length&&keep[i+1][j]>=keep[i][j+1]))rows.add("- "+a[i++]);
+            else rows.add("+ "+b[j++]);
+        }
+        return rows;
+    }
 }
