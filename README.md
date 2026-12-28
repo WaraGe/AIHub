@@ -13,7 +13,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.5/AIHub-0.2.5.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.2.5-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.0/AIHub-0.3.0.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -21,6 +21,15 @@
 </p>
 
 <a id="start"></a>
+## 여러 AI와 작업하기
+
+1. **작업 → AI 협업 순서**에서 프로젝트별 순서를 저장하세요. 같은 요청을 전달하거나 앞선 답변을 모아 다음 AI에 넘길 수 있어요. 각 앱에서 내용을 확인하고 직접 전송합니다.
+2. **답변 나란히 보기**에서 공백을 정리한 뒤 모든 답변에 등장하는 문장은 초록, 나머지는 주황으로 표시합니다. 색은 문구 일치 여부만 나타냅니다.
+3. **보관함 → 프로젝트 요약**은 기본으로 제외됩니다. 편집 후 다시 포함을 선택해야 해요. **복원 지점 → 저장 후 복원**으로 현재 작업을 먼저 보관할 수 있습니다. 최근 10개까지 유지합니다.
+4. **PC 또는 다른 앱에 공유**에서 파일 1개를 첨부할 수 있습니다. 파일과 글을 모두 받는지는 대상 앱에서 확인하세요. 설정의 분할 화면은 기기가 지원하는 경우에 적용됩니다.
+
+**개인정보**　임시 작업은 앱을 종료하면 사라질 수 있습니다. 외부 앱과 클립보드의 사본은 별도로 남을 수 있어요. 설정에서 최근 앱 미리보기 숨김, 캡처 차단 또는 AIHub가 복사한 현재 항목 지우기를 선택할 수 있습니다.
+
 ## 처음 사용하기
 
 Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releases/latest)의 APK를 설치하세요. 버전별 APK를 모두 설치할 필요는 없습니다.
@@ -112,7 +121,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52132091617)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52207258523)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -152,7 +161,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.2.5.apk
+apksigner verify --print-certs AIHub-0.3.0.apk
 ~~~
 
 </div>

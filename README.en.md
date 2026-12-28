@@ -11,13 +11,22 @@
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.2.5/AIHub-0.2.5.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.2.5-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.0/AIHub-0.3.0.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.3.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
 [Get started](#start) · [Appearance](#looks) · [Data](#privacy) · [English](#english)
 
 <a id="start"></a>
+
+## Working across services
+
+1. Save an **AI workflow** per project. Repeat the same request or pass earlier replies to another service. Review and send manually in each app.
+2. **Side by side** marks sentences shared by every answer in green after whitespace normalization. Amber indicates other wording. Colors only compare text.
+3. Project briefs are excluded until confirmed after each edit. Use **Checkpoints → Save first** to keep your current session before restoring another. Up to ten checkpoints are kept.
+4. Attach one file under **Share with PC or another app**. Check whether the destination accepts both text and files. Split-screen placement depends on device and app support.
+
+**Privacy**　Temporary sessions may disappear when the process ends. Copies can remain in other apps or on the clipboard. Settings let you hide recent previews, block captures or clear the current AIHub clipboard item.
 
 ## Get started
 
@@ -77,7 +86,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.2.5](https://github.com/WaraGe/AIHub/actions/runs/52132091617)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.3.0](https://github.com/WaraGe/AIHub/actions/runs/52207258523)
 
 <a id="looks"></a>
 
@@ -106,7 +115,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.2.5.apk
+apksigner verify --print-certs AIHub-0.3.0.apk
 ~~~
 
 </div>
