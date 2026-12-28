@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**0.6.1** · Review imported text and incoming shares in arrival order. File reads continue across window changes. [Roadmap](docs/ROADMAP.md)
+**0.6.2** · Confirm the project and reply count before exporting. Changes made after opening the confirmation are excluded. [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.6.1/AIHub-0.6.1.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.6.1-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.6.2/AIHub-0.6.2.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.6.2-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -102,7 +102,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.6.1](https://github.com/WaraGe/AIHub/actions/runs/52363910359)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.6.2](https://github.com/WaraGe/AIHub/actions/runs/52374465120)
 
 <a id="looks"></a>
 
@@ -131,7 +131,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.6.1.apk
+apksigner verify --print-certs AIHub-0.6.2.apk
 ~~~
 
 </div>
@@ -162,6 +162,7 @@ Signing certificate SHA-256
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
 
 </div>
+
 
 
 
