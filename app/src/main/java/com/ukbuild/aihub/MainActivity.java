@@ -1224,6 +1224,7 @@ public class MainActivity extends Activity {
                 if(i==3)confirm(tr("요약 삭제","Delete brief"),()->{local("brief","");local("useBrief","");});
             });
         });
+        button(tr("텍스트 파일 가져오기","Import text file"),this::chooseTextFile);
         button(tr("공통 지침 편집","Edit instructions"),()->edit(tr("모든 요청에 포함할 지침","Include in every request"),local("instruction"),true,s->{local("instruction",s);return true;}));
         if(!local("instruction").isEmpty()){
             root.addView(label(local("instruction"),14));
@@ -1312,6 +1313,44 @@ public class MainActivity extends Activity {
         try{startActivityForResult(i,write?70:71);}
         catch(ActivityNotFoundException ex){toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
     }
+    private String readProject;
+    private boolean readingFile;
+    void chooseTextFile(){
+        if(readingFile){toast(tr("읽는 중입니다","Still reading"));return;}
+        display(dialog(tr("텍스트 파일 가져오기","Import text file")).setMessage(tr("UTF-8 텍스트 파일을 최대 5만 자까지 읽습니다. 미리 본 뒤 초안이나 답변으로 저장하세요.","Read up to 50,000 UTF-8 characters. Preview before adding to a draft or saving as a reply."))
+            .setNegativeButton(tr("취소","Cancel"),null)
+            .setPositiveButton(tr("파일 선택","Choose file"),(dlg,which)->{
+                readProject=project();
+                try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/*","application/json","application/xml"}),74);}
+                catch(RuntimeException ex){readProject=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+            }).create());
+    }
+    void readTextFile(Uri uri,String target){
+        readingFile=true;
+        new Thread(()->{
+            try(java.io.Reader reader=new java.io.InputStreamReader(getContentResolver().openInputStream(uri),java.nio.charset.StandardCharsets.UTF_8.newDecoder())){
+                char[] buffer=new char[4096];
+                StringBuilder body=new StringBuilder();
+                int count;
+                while((count=reader.read(buffer))!=-1){
+                    body.append(buffer,0,count);
+                    if(body.length()>50001)throw new java.io.IOException();
+                }
+                if(body.length()>0&&body.charAt(0)==0xfeff)body.deleteCharAt(0);
+                String text=body.toString();
+                if(text.indexOf(0)>=0||text.length()>50000)throw new java.io.IOException();
+                runOnUiThread(()->{
+                    readingFile=false;
+                    if(isFinishing()||isDestroyed()||session!=null||!project().equals(target)||incoming!=null)return;
+                    importText(text);
+                });
+            }catch(Exception ex){runOnUiThread(()->{
+                readingFile=false;
+                if(!isDestroyed()&&!isFinishing())toast(tr("파일을 확인하세요 · UTF-8, 최대 5만 자","Check file · UTF-8, up to 50,000 characters"));
+            });}
+        },"ReadText").start();
+    }
     private String pendingShare;
     void shareChooser(Intent out){
         try{startActivity(Intent.createChooser(out,tr("PC 연결 앱 또는 공유 대상","Share with")));}
@@ -1319,6 +1358,15 @@ public class MainActivity extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==74){
+            String target=readProject;readProject=null;
+            if(result!=RESULT_OK)return;
+            Uri file=data==null?null:data.getData();
+            if(target==null||!target.equals(project())||session!=null||file==null||!"content".equals(file.getScheme())){
+                toast(tr("파일을 다시 선택하세요","Select a file again"));return;
+            }
+            readTextFile(file,target);return;
+        }
         if(code==73){
             String text=pendingShare;pendingShare=null;
             if(result!=RESULT_OK)return;
@@ -1373,7 +1421,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.3.2",19));
+        root.addView(label("AIHub  ·  0.3.3",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1411,7 +1459,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.2","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.3","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
