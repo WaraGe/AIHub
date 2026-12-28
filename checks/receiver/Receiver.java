@@ -13,6 +13,13 @@ public class Receiver extends Activity {
         button.setAllCaps(false);
         button.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain")
             .setPackage("com.ukbuild.aihub").putExtra(Intent.EXTRA_TEXT,"ExampleReply42")));
+        if(getIntent().getBooleanExtra("otherCopy",false)){
+            button.setText("Foreign copy");
+            button.setOnClickListener(v->{
+                getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Receiver","Foreign42"));
+                finish();
+            });
+        }
         setContentView(button);
     }
 }
