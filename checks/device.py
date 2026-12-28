@@ -22,7 +22,7 @@ def click(text,tap=True):
         (output/"last.xml").write_text(page)
         for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함"] else text in label):
+            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap:shell("input","tap",(x+r)//2,(y+b)//2)
                 print("PASS",text,flush=True)

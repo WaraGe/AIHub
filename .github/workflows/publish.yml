@@ -2,7 +2,7 @@ name: Publish signed APK
 on:
   push:
     branches: [main]
-    paths: ['dist/*.apk']
+    paths: ['dist/*.apk', '.github/workflows/publish.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -37,3 +37,5 @@ jobs:
             (cd dist && sha256sum "AIHub-$v.apk" > "AIHub-$v.apk.sha256")
             gh release create "v$v" "$file" "$file.sha256" --target "$GITHUB_SHA" --title "AIHub $v" --notes-file "notes/$v.md"
           done
+
+# Recheck 0.3.0 with corrected UI selectors.
