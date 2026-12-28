@@ -394,6 +394,41 @@ try:
     click("파일 함께 선택",False)
     click("취소")
     click("OtherDraft25",False)
+    import base64
+    # Exercise the system picker and sharesheet with a test-only, unprivileged recipient.
+    png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+    pdf=b"%PDF-1.4\n"
+    offsets=[]
+    for i,obj in enumerate(["/Type /Catalog /Pages 2 0 R","/Type /Pages /Kids [3 0 R] /Count 1","/Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >>"],1):
+        offsets.append(len(pdf))
+        pdf+=f"{i} 0 obj\n<< {obj} >>\nendobj\n".encode()
+    start=len(pdf)
+    pdf+=b"xref\n0 4\n0000000000 65535 f \n"+b"".join(f"{x:010d} 00000 n \n".encode() for x in offsets)
+    pdf+=f"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode()
+    for filename,mime,data in [("Tiny42.png","image/png",png),("Page42.pdf","application/pdf",pdf)]:
+        sample=Path(filename)
+        sample.write_bytes(data)
+        adb("push",filename,"/sdcard/Download/"+filename)
+        shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Download/"+filename)
+        time.sleep(1)
+        click("PC 또는 다른 앱에 공유")
+        click("chatgpt.com")
+        click("파일 함께 선택")
+        try:
+            click(filename)
+        except AssertionError:
+            tree=ET.parse(output/"last.xml")
+            menu=next(n for n in tree.iter("node") if "Show roots" in n.get("content-desc","") or "Show navigation drawer" in n.get("content-desc",""))
+            x,y,r,b=map(int,re.findall(r"\d+",menu.get("bounds")))
+            shell("input","tap",(x+r)//2,(y+b)//2)
+            click("Downloads")
+            click(filename)
+        click(mime,False)
+        click("요청 복사 후 공유" if mime=="image/png" else "공유 대상 선택")
+        click("00 Share")
+        click("Attachment received "+mime)
+        click("OtherDraft25",False)
+        print("PASS readable attachment and text",mime,flush=True)
     for source,lines in [("ChatGPT",190),("Gemini",110)]:
         body=source+"40."+"LongSentenceForTesting."*lines
         shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT",body,"-n",pkg+"/.Share")

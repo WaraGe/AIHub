@@ -20,6 +20,19 @@ public class Receiver extends Activity {
                 finish();
             });
         }
+        String mime=getIntent().getType();
+        if("image/png".equals(mime)||"application/pdf".equals(mime)){
+            android.net.Uri file=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
+            boolean valid=false;
+            try(java.io.InputStream stream=getContentResolver().openInputStream(file)){
+                int first=stream.read();
+                valid=("image/png".equals(mime)?first==137:first==37)
+                    &&message!=null&&message.contains("OtherDraft25")
+                    &&(getIntent().getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0;
+            }catch(Exception ignored){}
+            button.setText(valid?"Attachment received "+mime:"Invalid attachment");
+            button.setOnClickListener(v->finish());
+        }
         setContentView(button);
     }
 }

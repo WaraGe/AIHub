@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         if(getLastNonConfigurationInstance() instanceof Retained){
             Retained state=(Retained)getLastNonConfigurationInstance();
             session=state.session;ownToken=state.token;resumeCompare=state.comparison;
-            incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;
+            incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -744,7 +744,7 @@ public class MainActivity extends Activity {
     static final class Retained {
         Comparison comparison;
         Session session;
-        String token,preview,readProject,pendingShare,project;
+        String token,preview,readProject,pendingShare,project,attachmentProject;
         int target;
         long time;
     }
@@ -753,7 +753,7 @@ public class MainActivity extends Activity {
         Retained state=new Retained();
         state.session=session;state.token=ownToken;
         if(captureComparison!=null)state.comparison=captureComparison.get();
-        state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;
+        state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
     }
@@ -1236,9 +1236,9 @@ public class MainActivity extends Activity {
                     Intent out=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
                     shareChooser(out);
                 }).setNeutralButton(tr("파일 함께 선택","Attach file"),(dlg,buttonId)->{
-                    pendingShare=text;
+                    pendingShare=text;attachmentProject=project();
                     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),73);}
-                    catch(RuntimeException e){pendingShare=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+                    catch(RuntimeException e){pendingShare=null;attachmentProject=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
                 }).setNegativeButton(tr("취소","Cancel"),null).create());
             });
         });
@@ -1575,7 +1575,7 @@ public class MainActivity extends Activity {
             });}
         },"ReadText").start();
     }
-    private String pendingShare;
+    private String pendingShare,attachmentProject;
     void shareChooser(Intent out){
         try{startActivity(Intent.createChooser(out,tr("PC 연결 앱 또는 공유 대상","Share with")));}
         catch(RuntimeException e){toast(tr("공유할 앱을 찾지 못했어요","Sharing unavailable"));}
@@ -1593,9 +1593,10 @@ public class MainActivity extends Activity {
         }
         if(code==73){
             String text=pendingShare;pendingShare=null;
+            String owner=attachmentProject;attachmentProject=null;
             if(result!=RESULT_OK)return;
             Uri file=data==null?null:data.getData();
-            if(text==null||file==null||!"content".equals(file.getScheme())||file.getAuthority()==null){
+            if(session!=null||!project().equals(owner)||text==null||file==null||!"content".equals(file.getScheme())||file.getAuthority()==null){
                 toast(tr("파일을 다시 선택하세요","Select the file again"));return;
             }
             try{
@@ -1604,9 +1605,16 @@ public class MainActivity extends Activity {
                     .putExtra(Intent.EXTRA_TEXT,text).putExtra(Intent.EXTRA_STREAM,file)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 send.setClipData(ClipData.newRawUri("File",file));
-                display(dialog(tr("파일 1개와 요청 공유","Share one file and request"))
-                    .setMessage(tr("선택할 앱에 파일 읽기 권한을 줍니다. 일부 앱은 글이나 파일만 받을 수 있어요.","The chosen app can read the file. Some apps accept only text or the file.")+"\n\n"+text)
-                    .setPositiveButton(tr("공유 대상 선택","Choose destination"),(dlg,n)->shareChooser(send))
+                display(dialog(tr("파일 1개와 요청 공유","Share one file and request")+" · "+displayProject())
+                    .setMessage(send.getType()+"\n\n"+tr("선택할 앱에 파일 읽기 권한을 줍니다. 일부 앱은 글이나 파일만 받을 수 있어요.","The chosen app can read the file. Some apps accept only text or the file.")+"\n\n"+text)
+                    .setNeutralButton(tr("요청 복사 후 공유","Copy then share"),(dlg,n)->{
+                        if(session!=null||!owner.equals(project()))return;
+                        try{writeClipboard(text);shareChooser(send);}
+                        catch(SecurityException blocked){toast(tr("복사하지 못해 공유를 중단했습니다","Sharing cancelled because copying failed"));}
+                    })
+                    .setPositiveButton(tr("공유 대상 선택","Choose destination"),(dlg,n)->{
+                        if(session==null&&owner.equals(project()))shareChooser(send);
+                    })
                     .setNegativeButton(tr("취소","Cancel"),null).create());
             }catch(RuntimeException e){toast(tr("파일에 접근할 수 없어요","Cannot access this file"));}
             return;
