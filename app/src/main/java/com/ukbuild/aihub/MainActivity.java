@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
         }
         if(getLastNonConfigurationInstance() instanceof Retained){
             Retained state=(Retained)getLastNonConfigurationInstance();
-            session=state.session;ownToken=state.token;
+            session=state.session;ownToken=state.token;resumeCompare=state.comparison;
             incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
@@ -83,7 +83,15 @@ public class MainActivity extends Activity {
         show();
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(b==null)receive(getIntent());
-        else{exportKey=b.getString("export");if(incoming!=null)preview();}
+        else{
+            exportKey=b.getString("export");
+            if(incoming!=null)preview();
+            else if(resumeCompare!=null){
+                Comparison previous=resumeCompare;resumeCompare=null;
+                if(previous.project.equals(project())&&previous.temporary==(session!=null)
+                    &&agents(false).containsAll(previous.ids))openComparison(previous.ids,previous);
+            }
+        }
     }
     void quick(Intent intent){
         if(!"com.ukbuild.aihub.OPEN".equals(intent.getAction())||intent.getComponent()==null||
@@ -358,6 +366,10 @@ public class MainActivity extends Activity {
             for(int n=0;n<selected.length;n++)if(selected[n])chosen.add(ids.get(n));
             if(chosen.size()<2){toast(tr("답변을 2개 이상 선택하세요","Choose two or more replies"));return;}
             menu.dismiss();
+            openComparison(chosen,null);
+        });
+    }
+    void openComparison(ArrayList<Integer> chosen,Comparison previous){
             HorizontalScrollView panels=new HorizontalScrollView(this);
             LinearLayout line=new LinearLayout(this);panels.addView(line);
             int width=getResources().getConfiguration().screenWidthDp;
@@ -425,11 +437,11 @@ public class MainActivity extends Activity {
             tools.addView(controls);
             if(compact)sync.setText(tr("스크롤 연동","Link scrolling"));
             controls.addView(sync);
+            boolean[] markedOn={previous==null||previous.marked};
             if(highlight){
                 if(!compact)content.addView(label(tr("초록 · 모두 같은 문장  /  주황 · 다른 표현 포함","Green · shared sentences / Amber · other wording"),13));
-                for(int index=0;index<bodies.size();index++)bodies.get(index).setText(marked.get(index));
-                boolean[] markedOn={true};
-                TextView toggle=action(tr("원문 보기","Show original"),()->{});
+                if(markedOn[0])for(int index=0;index<bodies.size();index++)bodies.get(index).setText(marked.get(index));
+                TextView toggle=action(markedOn[0]?tr("원문 보기","Show original"):tr("차이 강조","Highlight differences"),()->{});
                 toggle.setOnClickListener(view->{
                     markedOn[0]=!markedOn[0];
                     for(int index=0;index<bodies.size();index++)bodies.get(index).setText(markedOn[0]?marked.get(index):replies.get(index));
@@ -449,8 +461,43 @@ public class MainActivity extends Activity {
                     for(int r=0;r<shuffled.size();r++)blind.append("\n\n--- #").append(r+1).append(" ---\n").append(shuffled.get(r));
                     reviewPrompt(blind.toString(),true);
                 }).create();
+            java.util.function.Supplier<Comparison> capture=()->{
+                if(!result.isShowing())return null;
+                Comparison saved=new Comparison();
+                saved.ids=new ArrayList<>(chosen);saved.project=project();saved.temporary=session!=null;
+                saved.marked=markedOn[0];saved.linked=sync.isChecked();
+                saved.source=panes.indexOf(lastMoved[0]);
+                saved.horizontal=panels.getScrollX()/(double)Math.max(1,line.getWidth()-panels.getWidth());
+                saved.positions=new double[panes.size()];
+                for(int i=0;i<panes.size();i++){
+                    ScrollView pane=panes.get(i);
+                    int range=Math.max(1,pane.getChildAt(0).getHeight()-pane.getHeight());
+                    saved.positions[i]=Math.min(1,Math.max(0,pane.getScrollY()/(double)range));
+                }
+                return saved;
+            };
+            captureComparison=capture;
+            result.setOnDismissListener(ignored->{if(captureComparison==capture)captureComparison=null;});
+            if(previous!=null){
+                sync.setChecked(previous.linked);
+                panels.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+                    public boolean onPreDraw(){
+                        panels.getViewTreeObserver().removeOnPreDrawListener(this);
+                        syncing[0]=true;
+                        try{
+                            panels.scrollTo((int)Math.round(previous.horizontal*Math.max(0,line.getWidth()-panels.getWidth())),0);
+                            for(int i=0;i<panes.size();i++){
+                                ScrollView pane=panes.get(i);
+                                int range=Math.max(0,pane.getChildAt(0).getHeight()-pane.getHeight());
+                                pane.scrollTo(0,(int)Math.round(previous.positions[i]*range));
+                            }
+                            if(previous.source>=0)lastMoved[0]=panes.get(previous.source);
+                        }finally{syncing[0]=false;}
+                        return true;
+                    }
+                });
+            }
             display(result);result.getWindow().setLayout(-1,-2);
-        });
     }
     void reviewPrompt(String source,boolean blind){
         String[] options={tr("종합 및 개선","Synthesize"),tr("주장별 근거 확인","Check evidence"),tr("코드와 테스트 검토","Review code and tests"),tr("직접 기준 작성","Custom criteria")};
@@ -681,7 +728,18 @@ public class MainActivity extends Activity {
         final HashSet<Integer> active=new HashSet<>();
     }
     Session session;
+    static final class Comparison {
+        ArrayList<Integer> ids;
+        String project;
+        double[] positions;
+        double horizontal;
+        boolean linked,marked,temporary;
+        int source;
+    }
+    Comparison resumeCompare;
+    java.util.function.Supplier<Comparison> captureComparison;
     static final class Retained {
+        Comparison comparison;
         Session session;
         String token,preview,readProject,pendingShare,project;
         int target;
@@ -691,6 +749,7 @@ public class MainActivity extends Activity {
         save();
         Retained state=new Retained();
         state.session=session;state.token=ownToken;
+        if(captureComparison!=null)state.comparison=captureComparison.get();
         state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
