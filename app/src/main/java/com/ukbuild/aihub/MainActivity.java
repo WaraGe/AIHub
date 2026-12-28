@@ -654,6 +654,10 @@ public class MainActivity extends Activity {
             openComparison(chosen,null);
         });
     }
+    private static double readPosition(ScrollView pane,double fallback){
+        int range=pane.getChildAt(0).getHeight()-pane.getHeight();
+        return range<=0?fallback:Math.max(0,Math.min(1,pane.getScrollY()/(double)range));
+    }
     void openComparison(ArrayList<Integer> chosen,Comparison previous){
             HorizontalScrollView panels=new HorizontalScrollView(this);
             LinearLayout line=new LinearLayout(this);panels.addView(line);
@@ -672,14 +676,14 @@ public class MainActivity extends Activity {
             sync.setTextColor(fg);
             boolean[] syncing={false};
             ScrollView[] lastMoved={null};
+            double[] positions=previous==null?new double[chosen.size()]:previous.positions.clone();
             Runnable align=()->{
                 if(syncing[0] || !sync.isChecked() || lastMoved[0]==null)return;
                 ScrollView active=lastMoved[0];
-                int range=active.getChildAt(0).getHeight()-active.getHeight();
-                if(range<=0)return;
                 syncing[0]=true;
                 try{
-                    double fraction=Math.max(0,Math.min(1,active.getScrollY()/(double)range));
+                    double fraction=readPosition(active,positions[panes.indexOf(active)]);
+                    Arrays.fill(positions,fraction);
                     for(ScrollView other:panes)if(other!=active){
                         int limit=Math.max(0,other.getChildAt(0).getHeight()-other.getHeight());
                         other.scrollTo(0,(int)Math.round(limit*fraction));
@@ -692,11 +696,37 @@ public class MainActivity extends Activity {
                 String answer=local("answer"+id);
                 combined.append("\n\n--- ").append(name(id)).append(" ---\n").append(answer);
                 LinearLayout stack=new LinearLayout(this);stack.setOrientation(1);
-                stack.addView(label(name(id),20));
+                LinearLayout heading=new LinearLayout(this);
+                TextView title=label(name(id),20);
+                title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
                 ScrollView pane=new ScrollView(this);
+                int index=panes.size();
                 panes.add(pane);
+                TextView progress=action("↑ 0%",()->{
+                    lastMoved[0]=pane;
+                    positions[index]=0;
+                    pane.scrollTo(0,0);
+                    align.run();
+                });
+                progress.setSingleLine(true);
+                progress.setPadding(0,0,0,0);
+                progress.setTooltipText(tr("맨 위로","Back to top"));
+                heading.addView(progress,new LinearLayout.LayoutParams(dp(84),dp(48)));
+                stack.addView(heading);
+                Runnable update=()->{
+                    int limit=pane.getChildAt(0).getHeight()-pane.getHeight();
+                    String value=limit<=0?"—":"↑ "+Math.round(100*readPosition(pane,0))+"%";
+                    if(!value.contentEquals(progress.getText()))progress.setText(value);
+                    String description=name(id)+" · "+value+(limit>0?tr(" · 맨 위로"," · Back to top"):"");
+                    if(!description.equals(progress.getContentDescription()))progress.setContentDescription(description);
+                    progress.setEnabled(limit>0);
+                };
+                pane.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->update.run());
                 pane.setOnScrollChangeListener((source,x,y,oldX,oldY)->{
+                    update.run();
                     if(syncing[0] || y==oldY)return;
+                    positions[index]=readPosition(pane,positions[index]);
                     lastMoved[0]=pane;
                     align.run();
                 });
@@ -747,7 +777,7 @@ public class MainActivity extends Activity {
                     reviewPrompt(blind.toString(),true);
                 }).create();
             java.util.function.Supplier<Comparison> capture=()->{
-                if(!result.isShowing())return null;
+                if(!result.isShowing()&&!hiddenByLock.contains(result))return null;
                 Comparison saved=new Comparison();
                 saved.ids=new ArrayList<>(chosen);saved.project=project();saved.temporary=session!=null;
                 saved.marked=markedOn[0];saved.linked=sync.isChecked();
@@ -756,8 +786,7 @@ public class MainActivity extends Activity {
                 saved.positions=new double[panes.size()];
                 for(int i=0;i<panes.size();i++){
                     ScrollView pane=panes.get(i);
-                    int range=Math.max(1,pane.getChildAt(0).getHeight()-pane.getHeight());
-                    saved.positions[i]=Math.min(1,Math.max(0,pane.getScrollY()/(double)range));
+                    saved.positions[i]=readPosition(pane,positions[i]);
                 }
                 return saved;
             };
@@ -774,7 +803,9 @@ public class MainActivity extends Activity {
                             for(int i=0;i<panes.size();i++){
                                 ScrollView pane=panes.get(i);
                                 int range=Math.max(0,pane.getChildAt(0).getHeight()-pane.getHeight());
-                                pane.scrollTo(0,(int)Math.round(previous.positions[i]*range));
+                                double fraction=previous.linked&&previous.source>=0?previous.positions[previous.source]:previous.positions[i];
+                                positions[i]=fraction;
+                                pane.scrollTo(0,(int)Math.round(fraction*range));
                             }
                             if(previous.source>=0)lastMoved[0]=panes.get(previous.source);
                         }finally{syncing[0]=false;}

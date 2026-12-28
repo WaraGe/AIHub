@@ -677,8 +677,20 @@ try:
     click("스크롤 위치 함께 맞추기")
     click("원문 보기")
     click("차이 강조",False)
-    shell("input","swipe","880","1190","880","840","550")
-    time.sleep(.8)
+    def comparison_positions():
+        click("↑ ",False)
+        labels=[n.get("text","") for n in ET.parse(output/"last.xml").iter("node")]
+        values=[int(t[2:-1]) for t in labels if re.fullmatch(r"↑ [0-9]+%",t)]
+        assert len(values)==2,values
+        return values
+    assert comparison_positions()==[0,0]
+    panes=[n for n in ET.parse(output/"last.xml").iter("node") if n.get("class")=="android.widget.ScrollView" and n.get("scrollable")=="true"]
+    assert len(panes)>=2
+    x,y,r,b=map(int,re.findall(r"\d+",panes[-1].get("bounds")))
+    shell("input","swipe",(x+r)//2,b-60,(x+r)//2,y+60,700)
+    time.sleep(.9)
+    positions=comparison_positions()
+    assert min(positions)>0 and abs(positions[0]-positions[1])<=1,positions
     shot("linked")
     shell("wm","size","1550x800")
     time.sleep(1.2)
@@ -693,6 +705,11 @@ try:
     time.sleep(1)
     click("스크롤 위치 함께 맞추기",False)
     assert linked()
+    restored=comparison_positions()
+    assert all(abs(x-y)<=1 for x,y in zip(restored,positions)),(restored,positions)
+    click("↑ ")
+    assert comparison_positions()==[0,0]
+    print("PASS linked scroll percentages, resize restoration and return to top",flush=True)
     click("차이 강조")
     click("스크롤 위치 함께 맞추기")
     click("원문 보기",False)
