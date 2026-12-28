@@ -158,10 +158,15 @@ public class MainActivity extends Activity {
     private void displaySetup(){
         toast(tr("기기 설정에서 화면 잠금을 먼저 설정하세요","Set a device screen lock first"));
     }
+    private final Set<AlertDialog> hiddenByLock=new LinkedHashSet<>();
     private void cover(){
         if(locked||!useLock()||isFinishing())return;
         locked=true;
-        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d!=null&&d.isShowing())d.hide();
+        hiddenByLock.clear();
+        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d.isShowing()){
+            hiddenByLock.add(d);
+            d.hide();
+        }
         FrameLayout container=findViewById(android.R.id.content);
         for(int i=0;i<container.getChildCount();i++)container.getChildAt(i).setVisibility(View.INVISIBLE);
         LinearLayout screen=new LinearLayout(this);
@@ -179,7 +184,10 @@ public class MainActivity extends Activity {
         FrameLayout container=findViewById(android.R.id.content);
         container.removeView(shield);shield=null;
         for(int i=0;i<container.getChildCount();i++)container.getChildAt(i).setVisibility(View.VISIBLE);
-        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d!=null&&d.isShowing())d.show();
+        // hide() makes isShowing() false. Restore only attached windows hidden by this lock.
+        for(AlertDialog d:new ArrayList<>(hiddenByLock))
+            if(activeDialogs.contains(d)&&d.getWindow().getDecorView().isAttachedToWindow())d.show();
+        hiddenByLock.clear();
         if(resultKind!=0){
             int request=resultKind;resultKind=0;
             Intent data=waitingResult;waitingResult=null;
@@ -299,7 +307,7 @@ public class MainActivity extends Activity {
             toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
         }
         if(locked)waitingShare=null;
-        if((locked&&incoming!=null)||(previewDialog!=null&&previewDialog.isShowing())){
+        if(incoming!=null){
             if(pendingTexts.size()>=4){toast(tr("대기 중인 글이 4개입니다. 확인 후 다시 공유하세요","Four items pending. Review them and share again."));return;}
             pendingTexts.addLast(raw.toString());
             if(!locked)toast(tr("다음 미리보기 대기 · ","Waiting for review · ")+pendingTexts.size());
@@ -979,7 +987,7 @@ public class MainActivity extends Activity {
         activeDialogs.add(d);
         d.getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
             public void onViewAttachedToWindow(View v){}
-            public void onViewDetachedFromWindow(View v){activeDialogs.remove(d);v.removeOnAttachStateChangeListener(this);}
+            public void onViewDetachedFromWindow(View v){activeDialogs.remove(d);hiddenByLock.remove(d);v.removeOnAttachStateChangeListener(this);}
         });
         if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();GradientDrawable panel=shape(bg,card);panel.setCornerRadius(dp(24));d.getWindow().setBackgroundDrawable(panel);d.getWindow().setDimAmount(.42f);
         ListView menu=d.getListView();
