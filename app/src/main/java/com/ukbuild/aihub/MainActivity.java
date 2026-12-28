@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
         }
         if(getLastNonConfigurationInstance() instanceof Retained){
             Retained state=(Retained)getLastNonConfigurationInstance();
+            waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;resumeCompare=state.comparison;
             incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
@@ -82,16 +83,22 @@ public class MainActivity extends Activity {
         if(b!=null)page=b.getInt("page");
         show();
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
+        if(useLock()){
+            if(b!=null)exportKey=b.getString("export");
+            else waitingShare=getIntent();
+            cover();return;
+        }
         if(b==null)receive(getIntent());
         else{
             exportKey=b.getString("export");
             if(incoming!=null)preview();
-            else if(resumeCompare!=null){
+            else if(resumeCompare!=null)restoreComparison();
+        }
+    }
+    private void restoreComparison(){
                 Comparison previous=resumeCompare;resumeCompare=null;
                 if(previous.project.equals(project())&&previous.temporary==(session!=null)
                     &&agents(false).containsAll(previous.ids))openComparison(previous.ids,previous);
-            }
-        }
     }
     void quick(Intent intent){
         if(!"com.ukbuild.aihub.OPEN".equals(intent.getAction())||intent.getComponent()==null||
@@ -101,6 +108,97 @@ public class MainActivity extends Activity {
         else{page=0;scroll=null;show();}
     }
     protected void onSaveInstanceState(Bundle b){save();b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
+    private boolean locked,foreground;
+    private View shield;
+    private CancellationSignal auth;
+    private final Set<AlertDialog> activeDialogs=Collections.newSetFromMap(new WeakHashMap<AlertDialog,Boolean>());
+    private Intent waitingShare,waitingResult;
+    private int resultCode,resultKind;
+    private boolean useLock(){return Build.VERSION.SDK_INT>=30&&num("appLock")==1;}
+    private boolean deviceSecure(){return getSystemService(KeyguardManager.class).isDeviceSecure();}
+    private void authenticate(boolean toggle){
+        if(auth!=null||Build.VERSION.SDK_INT<30)return;
+        if(!deviceSecure()){
+            displaySetup();
+            return;
+        }
+        int modes=android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+            |android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        CancellationSignal token=new CancellationSignal();
+        auth=token;
+        try{
+            android.hardware.biometrics.BiometricPrompt promptAuth=new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle(toggle?tr("앱 잠금 설정 변경","Change app lock"):tr("AIHub 잠금 해제","Unlock AIHub"))
+                .setAllowedAuthenticators(modes).build();
+            promptAuth.authenticate(token,getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+                @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){
+                    if(auth!=token||isDestroyed()||isFinishing())return;
+                    auth=null;
+                    if(toggle){
+                        if(locked||!foreground)return;
+                        number("appLock",useLock()?0:1);show();
+                    }else if(foreground)unlockWorkspace();
+                }
+                @Override public void onAuthenticationError(int code,CharSequence message){
+                    if(auth!=token)return;
+                    auth=null;
+                    if(!isDestroyed()&&!isFinishing()&&foreground)toast(tr("인증을 완료하지 않았습니다","Authentication not completed"));
+                }
+            });
+        }catch(RuntimeException unavailable){auth=null;toast(tr("기기 인증을 확인하세요","Check device authentication"));}
+    }
+    private void displaySetup(){
+        toast(tr("기기 설정에서 화면 잠금을 먼저 설정하세요","Set a device screen lock first"));
+    }
+    private void cover(){
+        if(locked||!useLock()||isFinishing())return;
+        locked=true;
+        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d!=null&&d.isShowing())d.hide();
+        FrameLayout container=findViewById(android.R.id.content);
+        for(int i=0;i<container.getChildCount();i++)container.getChildAt(i).setVisibility(View.INVISIBLE);
+        LinearLayout screen=new LinearLayout(this);
+        screen.setOrientation(1);screen.setGravity(Gravity.CENTER);screen.setBackgroundColor(bg);
+        screen.setPadding(dp(28),dp(28),dp(28),dp(28));
+        screen.addView(label(tr("AIHub 잠김","AIHub locked"),22));
+        TextView button=action(tr("잠금 해제","Unlock"),()->authenticate(false));
+        screen.addView(button,new LinearLayout.LayoutParams(-1,-2));
+        shield=screen;
+        container.addView(screen,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void unlockWorkspace(){
+        if(!locked)return;
+        locked=false;
+        FrameLayout container=findViewById(android.R.id.content);
+        container.removeView(shield);shield=null;
+        for(int i=0;i<container.getChildCount();i++)container.getChildAt(i).setVisibility(View.VISIBLE);
+        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d!=null&&d.isShowing())d.show();
+        if(resultKind!=0){
+            int request=resultKind;resultKind=0;
+            Intent data=waitingResult;waitingResult=null;
+            handleResult(request,resultCode,data);
+        }
+        if(waitingShare!=null){
+            Intent pending=waitingShare;waitingShare=null;receive(pending);
+        }else if(incoming!=null&&previewDialog==null)preview();
+        else if(resumeCompare!=null)restoreComparison();
+    }
+    @Override protected void onStart(){super.onStart();foreground=true;}
+    @Override protected void onStop(){
+        foreground=false;
+        if(!isChangingConfigurations())cover();
+        super.onStop();
+    }
+    private void lockSettings(){
+        if(Build.VERSION.SDK_INT<30){toast(tr("Android 11 이상에서 지원합니다","Requires Android 11"));return;}
+        if(!deviceSecure()){
+            display(dialog(tr("기기 잠금 필요","Device lock required")).setMessage(tr("기기에서 PIN, 패턴 또는 비밀번호를 설정한 뒤 다시 시도하세요.","Set a device PIN, pattern or password first."))
+                .setPositiveButton(tr("닫기","Close"),null).create());return;
+        }
+        display(dialog(tr("앱 잠금","App lock")).setMessage(tr("앱이 완전히 가려진 뒤 돌아오거나 화면이 다시 만들어지면 생체 인증 또는 기기 잠금 확인이 필요합니다. 화면 캡처도 차단합니다. 저장 파일 자체를 암호화하지 않습니다.",
+            "Authenticate after leaving the app or recreating the screen. Captures are blocked. Stored files are not encrypted by this option."))
+            .setPositiveButton(useLock()?tr("잠금 끄기","Disable lock"):tr("잠금 켜기","Enable lock"),(d,i)->authenticate(true))
+            .setNegativeButton(tr("취소","Cancel"),null).create());
+    }
     protected void onPause(){save();super.onPause();}
     String incoming;
     String displayProject(){if(session!=null)return tr("임시 작업","Temporary");return project().equals("기본")?tr("기본","Default"):project();}
@@ -131,7 +229,16 @@ public class MainActivity extends Activity {
         return value;
     }
     protected void onNewIntent(Intent intent){
-        super.onNewIntent(intent);save();setIntent(intent);receive(intent);
+        super.onNewIntent(intent);save();setIntent(intent);
+        if(locked){
+            if(Intent.ACTION_SEND.equals(intent.getAction())||Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())||"com.ukbuild.aihub.OPEN".equals(intent.getAction())){
+                if(waitingShare!=null&&(Intent.ACTION_SEND.equals(waitingShare.getAction())||Intent.ACTION_PROCESS_TEXT.equals(waitingShare.getAction())))
+                    toast(tr("잠금을 해제한 뒤 다시 공유하세요","Unlock before sharing again"));
+                else waitingShare=intent;
+            }
+            return;
+        }
+        receive(intent);
     }
     void receive(Intent intent){
         quick(intent);
@@ -677,7 +784,12 @@ public class MainActivity extends Activity {
             }
         });
     }
-    protected void onDestroy(){autosave.removeCallbacks(pendingSave);super.onDestroy();}
+    protected void onDestroy(){
+        autosave.removeCallbacks(pendingSave);
+        if(auth!=null){CancellationSignal old=auth;auth=null;old.cancel();}
+        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d!=null&&d.isShowing())d.dismiss();
+        super.onDestroy();
+    }
     GradientDrawable shape(int color,int stroke){
         GradientDrawable d=new GradientDrawable();
         d.setColor(color);d.setCornerRadius(dp(22));d.setStroke(dp(1),stroke);return d;
@@ -703,7 +815,10 @@ public class MainActivity extends Activity {
     AlertDialog.Builder dialog(String title){
         return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(title);
     }
-    void display(AlertDialog d){if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
+    void display(AlertDialog d){
+        if(locked)return;
+        activeDialogs.add(d);
+        if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
     void choose(String title,String[] options,Pick fun){
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
@@ -743,6 +858,8 @@ public class MainActivity extends Activity {
     java.util.function.Supplier<Comparison> captureComparison;
     static final class Retained {
         Comparison comparison;
+        Intent waitingShare,waitingResult;
+        int resultCode,resultKind;
         Session session;
         String token,preview,readProject,pendingShare,project,attachmentProject;
         int target;
@@ -752,12 +869,13 @@ public class MainActivity extends Activity {
         save();
         Retained state=new Retained();
         state.session=session;state.token=ownToken;
-        if(captureComparison!=null)state.comparison=captureComparison.get();
+        state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
+        state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
         state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
     }
-    boolean secure(){return session!=null||num("privacy")==2;}
+    boolean secure(){return useLock()||session!=null||num("privacy")==2;}
     void applyProtection(){
         if(secure())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -819,6 +937,7 @@ public class MainActivity extends Activity {
         review();
     }
     void show(){
+        if(locked)return;
         applyProtection();
         autosave.removeCallbacks(pendingSave);
         int y=scroll==null?0:scroll.getScrollY();
@@ -1600,6 +1719,10 @@ public class MainActivity extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(locked){resultKind=code;resultCode=result;waitingResult=data;return;}
+        handleResult(code,result,data);
+    }
+    private void handleResult(int code,int result,Intent data){
         if(code==74){
             String target=readProject;readProject=null;
             if(result!=RESULT_OK)return;
@@ -1678,6 +1801,7 @@ public class MainActivity extends Activity {
         root.addView(label("AIHub  ·  "+installedVersion(),19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
+        button(tr("앱 잠금","App lock")+" · "+(useLock()?"ON":"OFF"),this::lockSettings);
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
         button(tr("분할 화면으로 열기","Request split screen")+" · "+(num("adjacent")==1?"ON":"OFF"),()->{
             number("adjacent",1-num("adjacent"));
