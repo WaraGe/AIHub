@@ -369,6 +369,11 @@ public class MainActivity extends Activity {
             Set<String> common=highlight?ReplyDiff.common(replies):Collections.emptySet();
             StringBuilder combined=new StringBuilder();
             ArrayList<TextView> bodies=new ArrayList<>();
+            ArrayList<ScrollView> panes=new ArrayList<>();
+            CheckBox sync=new CheckBox(this);
+            sync.setText(tr("스크롤 위치 함께 맞추기","Link scroll positions"));
+            sync.setTextColor(fg);
+            boolean[] syncing={false};
             ArrayList<CharSequence> marked=new ArrayList<>();
             for(int id:chosen){
                 String answer=local("answer"+id);
@@ -376,6 +381,20 @@ public class MainActivity extends Activity {
                 LinearLayout stack=new LinearLayout(this);stack.setOrientation(1);
                 stack.addView(label(name(id),20));
                 ScrollView pane=new ScrollView(this);
+                panes.add(pane);
+                pane.setOnScrollChangeListener((source,x,y,oldX,oldY)->{
+                    if(!sync.isChecked() || syncing[0] || y==oldY)return;
+                    int range=pane.getChildAt(0).getHeight()-pane.getHeight();
+                    if(range<=0)return;
+                    syncing[0]=true;
+                    try{
+                        double fraction=Math.max(0,Math.min(1,y/(double)range));
+                        for(ScrollView other:panes)if(other!=pane){
+                            int limit=Math.max(0,other.getChildAt(0).getHeight()-other.getHeight());
+                            other.scrollTo(0,(int)Math.round(limit*fraction));
+                        }
+                    }finally{syncing[0]=false;}
+                });
                 TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));
                 android.text.SpannableString styled=new android.text.SpannableString(answer);
                 if(highlight){
@@ -404,6 +423,7 @@ public class MainActivity extends Activity {
                 });
                 content.addView(toggle);
             }else content.addView(label(tr("긴 답변은 원문으로 표시합니다","Showing large replies without highlights"),13));
+            if(getResources().getConfiguration().screenHeightDp>=500)content.addView(sync);
             content.addView(panels,new LinearLayout.LayoutParams(-1,dp(Math.max(110,getResources().getConfiguration().screenHeightDp/2-45))));
             AlertDialog result=dialog(tr("답변 나란히 보기","Side by side")).setView(content)
                 .setNegativeButton(tr("닫기","Close"),null)
