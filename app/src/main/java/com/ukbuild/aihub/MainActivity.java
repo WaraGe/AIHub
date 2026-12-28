@@ -374,6 +374,22 @@ public class MainActivity extends Activity {
             sync.setText(tr("스크롤 위치 함께 맞추기","Link scroll positions"));
             sync.setTextColor(fg);
             boolean[] syncing={false};
+            ScrollView[] lastMoved={null};
+            Runnable align=()->{
+                if(syncing[0] || !sync.isChecked() || lastMoved[0]==null)return;
+                ScrollView active=lastMoved[0];
+                int range=active.getChildAt(0).getHeight()-active.getHeight();
+                if(range<=0)return;
+                syncing[0]=true;
+                try{
+                    double fraction=Math.max(0,Math.min(1,active.getScrollY()/(double)range));
+                    for(ScrollView other:panes)if(other!=active){
+                        int limit=Math.max(0,other.getChildAt(0).getHeight()-other.getHeight());
+                        other.scrollTo(0,(int)Math.round(limit*fraction));
+                    }
+                }finally{syncing[0]=false;}
+            };
+            sync.setOnCheckedChangeListener((button,checked)->{if(checked)align.run();});
             ArrayList<CharSequence> marked=new ArrayList<>();
             for(int id:chosen){
                 String answer=local("answer"+id);
@@ -383,17 +399,9 @@ public class MainActivity extends Activity {
                 ScrollView pane=new ScrollView(this);
                 panes.add(pane);
                 pane.setOnScrollChangeListener((source,x,y,oldX,oldY)->{
-                    if(!sync.isChecked() || syncing[0] || y==oldY)return;
-                    int range=pane.getChildAt(0).getHeight()-pane.getHeight();
-                    if(range<=0)return;
-                    syncing[0]=true;
-                    try{
-                        double fraction=Math.max(0,Math.min(1,y/(double)range));
-                        for(ScrollView other:panes)if(other!=pane){
-                            int limit=Math.max(0,other.getChildAt(0).getHeight()-other.getHeight());
-                            other.scrollTo(0,(int)Math.round(limit*fraction));
-                        }
-                    }finally{syncing[0]=false;}
+                    if(syncing[0] || y==oldY)return;
+                    lastMoved[0]=pane;
+                    align.run();
                 });
                 TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));
                 android.text.SpannableString styled=new android.text.SpannableString(answer);
@@ -411,8 +419,14 @@ public class MainActivity extends Activity {
                 line.addView(stack,new LinearLayout.LayoutParams(column,dp(Math.max(110,getResources().getConfiguration().screenHeightDp/2-45))));
             }
             LinearLayout content=new LinearLayout(this);content.setOrientation(1);
+            boolean compact=getResources().getConfiguration().screenHeightDp<500;
+            HorizontalScrollView tools=new HorizontalScrollView(this);
+            LinearLayout controls=new LinearLayout(this);
+            tools.addView(controls);
+            if(compact)sync.setText(tr("스크롤 연동","Link scrolling"));
+            controls.addView(sync);
             if(highlight){
-                content.addView(label(tr("초록 · 모두 같은 문장  /  주황 · 다른 표현 포함","Green · shared sentences / Amber · other wording"),13));
+                if(!compact)content.addView(label(tr("초록 · 모두 같은 문장  /  주황 · 다른 표현 포함","Green · shared sentences / Amber · other wording"),13));
                 for(int index=0;index<bodies.size();index++)bodies.get(index).setText(marked.get(index));
                 boolean[] markedOn={true};
                 TextView toggle=action(tr("원문 보기","Show original"),()->{});
@@ -421,9 +435,9 @@ public class MainActivity extends Activity {
                     for(int index=0;index<bodies.size();index++)bodies.get(index).setText(markedOn[0]?marked.get(index):replies.get(index));
                     toggle.setText(markedOn[0]?tr("원문 보기","Show original"):tr("차이 강조","Highlight differences"));
                 });
-                content.addView(toggle);
-            }else content.addView(label(tr("긴 답변은 원문으로 표시합니다","Showing large replies without highlights"),13));
-            if(getResources().getConfiguration().screenHeightDp>=500)content.addView(sync);
+                controls.addView(toggle);
+            }else if(!compact)content.addView(label(tr("긴 답변은 원문으로 표시합니다","Showing large replies without highlights"),13));
+            content.addView(tools);
             content.addView(panels,new LinearLayout.LayoutParams(-1,dp(Math.max(110,getResources().getConfiguration().screenHeightDp/2-45))));
             AlertDialog result=dialog(tr("답변 나란히 보기","Side by side")).setView(content)
                 .setNegativeButton(tr("닫기","Close"),null)
