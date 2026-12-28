@@ -86,8 +86,9 @@ public class MainActivity extends Activity {
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(useLock()){
             if(b!=null)exportKey=b.getString("export");
-            else waitingShare=getIntent();
-            cover();return;
+            cover();
+            if(b==null)receive(getIntent());
+            return;
         }
         if(b==null)receive(getIntent());
         else{
@@ -232,18 +233,12 @@ public class MainActivity extends Activity {
     }
     protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);save();setIntent(intent);
-        if(locked){
-            if(Intent.ACTION_SEND.equals(intent.getAction())||Intent.ACTION_PROCESS_TEXT.equals(intent.getAction())||"com.ukbuild.aihub.OPEN".equals(intent.getAction())){
-                if(waitingShare!=null&&(Intent.ACTION_SEND.equals(waitingShare.getAction())||Intent.ACTION_PROCESS_TEXT.equals(waitingShare.getAction())))
-                    toast(tr("잠금을 해제한 뒤 다시 공유하세요","Unlock before sharing again"));
-                else waitingShare=intent;
-            }
-            return;
-        }
         receive(intent);
     }
     void receive(Intent intent){
-        quick(intent);
+        if(locked){
+            if("com.ukbuild.aihub.OPEN".equals(intent.getAction())&&incoming==null)waitingShare=intent;
+        }else quick(intent);
         boolean selection=Intent.ACTION_PROCESS_TEXT.equals(intent.getAction());
         if(!selection&&!Intent.ACTION_SEND.equals(intent.getAction()))return;
         setIntent(new Intent(this,MainActivity.class));
@@ -264,12 +259,15 @@ public class MainActivity extends Activity {
         if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
             toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
         }
-        if(previewDialog!=null&&previewDialog.isShowing()){
+        if(locked)waitingShare=null;
+        if((locked&&incoming!=null)||(previewDialog!=null&&previewDialog.isShowing())){
             if(pendingTexts.size()>=4){toast(tr("대기 중인 글이 4개입니다. 확인 후 다시 공유하세요","Four items pending. Review them and share again."));return;}
             pendingTexts.addLast(raw.toString());
-            toast(tr("다음 미리보기 대기 · ","Waiting for review · ")+pendingTexts.size());return;
+            if(!locked)toast(tr("다음 미리보기 대기 · ","Waiting for review · ")+pendingTexts.size());
+            return;
         }
-        incoming=raw.toString();preview();
+        incoming=raw.toString();
+        if(!locked)preview();
     }
     void pasteText(){
         try{
