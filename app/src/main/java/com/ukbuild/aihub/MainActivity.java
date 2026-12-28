@@ -1110,6 +1110,9 @@ public class MainActivity extends Activity {
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
     void edit(String title,String old,boolean multi,Input fun){
+        edit(title,old,multi,fun,null);
+    }
+    void edit(String title,String old,boolean multi,Input fun,String error){
         EditText e=new EditText(this);
         if(session!=null){
             e.setSaveEnabled(false);
@@ -1121,7 +1124,12 @@ public class MainActivity extends Activity {
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
         display(d);d.getButton(-1).setOnClickListener(v->{
             String s=e.getText().toString().trim();
-            if(s.isEmpty()||!fun.run(s)){e.setError(tr("입력 내용을 확인하세요","Check the input"));return;}
+            if(s.isEmpty()){e.setError(tr("입력 내용을 확인하세요","Check the input"));return;}
+            if(!fun.run(s)){
+                if(error==null)e.setError(tr("입력 내용을 확인하세요","Check the input"));
+                else{d.setTitle(error);d.getButton(-1).setEnabled(false);}
+                return;
+            }
             d.dismiss();show();
         });
     }
@@ -1902,6 +1910,11 @@ public class MainActivity extends Activity {
         if(session==null)p.edit().putString(key(field),value).remove(key("verdict"+id)).apply();
         else{session.data.remove("verdict"+id);local(field,value);}
     }
+    private boolean saveEditedReply(int id,String before,String next,Session owner,String origin){
+        if(locked||session!=owner||!origin.equals(project())||!agents(false).contains(id)||!before.equals(local("answer"+id)))return false;
+        replaceReply(id,next);
+        return true;
+    }
     private void decisions(){
         ArrayList<Integer> ids=new ArrayList<>();
         ArrayList<String> labels=new ArrayList<>();
@@ -2000,7 +2013,9 @@ public class MainActivity extends Activity {
         for(int i:agents(false)){
             String k="answer"+i,answer=local(k);
             if(!selected(i)&&answer.isEmpty()&&!reviewOrder.contains(i))continue;
-            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->{replaceReply(i,s);return true;}));
+            Session editSession=session;
+            String editProject=project();
+            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->saveEditedReply(i,answer,s,editSession,editProject),tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen.")));
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();

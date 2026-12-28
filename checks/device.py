@@ -24,7 +24,7 @@ def click(text,tap=True):
             label=node.get("text","")
             if (label.casefold()==text.casefold() if text in ["공유","SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
-                if tap and text in ("Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
+                if tap and text in ("ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)
                     if nav is not None:
                         top=int(re.findall(r"\d+",nav.get("bounds"))[1])
@@ -739,6 +739,32 @@ try:
     assert not linked()
     click("닫기")
     print("PASS comparison resize and highlight retention",flush=True)
+    click("답변 판단",False)
+    # Bring the first editor above the bottom bar on compact windows.
+    row=next(n for n in ET.parse(output/"last.xml").iter("node") if n.get("text")=="답변 판단")
+    top=int(re.findall(r"\d+",row.get("bounds"))[1])
+    if top>900:
+        shell("input","swipe","970","1350","970","850","600")
+    click("ChatGPT 답변 편집")
+    click("ChatGPT40.",False)
+    shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","FreshReply66","-n",pkg+"/.Share")
+    click("답변 저장 등")
+    click("AI 답변으로 저장")
+    click("Isolated25 · 현재")
+    click("ChatGPT")
+    click("기존 답변 교체")
+    click("저장")
+    click("답변이나 작업이 바뀌었습니다",False)
+    assert "ChatGPT40." in (output/"last.xml").read_text()
+    click("취소")
+    click("OtherDraft25",False)
+    shell("input","swipe","1000","1420","1000","810","550")
+    click("답변 판단")
+    click("Gemini · 제외",False)
+    click("ChatGPT · 미검토")
+    click("FreshReply66",False)
+    click("취소")
+    print("PASS stale editor preserves incoming reply and unrelated decision",flush=True)
     click("설정")
     click("앱 잠금 · OFF")
     click("기기 잠금 필요",False)
