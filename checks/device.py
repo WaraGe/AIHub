@@ -246,7 +246,11 @@ try:
     click("연결")
     click("Pickle · 앱 연결")
     click("연결 확인")
-    click("등록됨",False)
+    click("텍스트 수신 · 등록됨",False)
+    diagnostic=(output/"last.xml").read_text()
+    for label in ("PNG · 등록됨","JPEG · 확인되지 않음","PDF · 등록됨","PNG 여러 개 · 등록됨","PDF 여러 개 · 확인되지 않음"):
+        assert label in diagnostic,label
+    print("PASS installed share registrations by MIME and action",flush=True)
     shot("diagnostic")
     click("닫기")
     click("작업")

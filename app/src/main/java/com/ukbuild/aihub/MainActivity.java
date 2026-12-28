@@ -1144,9 +1144,12 @@ public class MainActivity extends Activity {
         return new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(id);
     }
     boolean accepts(String id){
+        return registeredReceiver(id,Intent.ACTION_SEND,"text/plain");
+    }
+    private boolean registeredReceiver(String id,String action,String mime){
         if(id.isEmpty()||id.equals(getPackageName()))return false;
         try{
-            for(android.content.pm.ResolveInfo r:getPackageManager().queryIntentActivities(outbound(id),PackageManager.MATCH_DEFAULT_ONLY))
+            for(android.content.pm.ResolveInfo r:getPackageManager().queryIntentActivities(new Intent(action).setType(mime).setPackage(id),PackageManager.MATCH_DEFAULT_ONLY))
                 if(r.activityInfo!=null&&r.activityInfo.exported&&id.equals(r.activityInfo.packageName)&&r.activityInfo.permission==null)return true;
         }catch(RuntimeException ignored){}
         return false;
@@ -1229,12 +1232,27 @@ public class MainActivity extends Activity {
                 }).create());
         });
     }
+    private String receiverStatus(String id,String label,String mime,boolean multiple){
+        boolean registered=registeredReceiver(id,multiple?Intent.ACTION_SEND_MULTIPLE:Intent.ACTION_SEND,mime);
+        return "\n"+label+" · "+(registered?tr("등록됨","Registered"):tr("확인되지 않음","Not detected"));
+    }
     void diagnose(int i){
         String id=pkg(i);
         boolean ready=launcher(id)!=null;
         boolean share=ready&&accepts(id);
-        String summary=id+"\n\n"+tr("실행 경로","Launch target")+" · "+(ready?installedName(id):tr("찾지 못함","Not found"))+
+        String version="";
+        if(ready)try{
+            String value=getPackageManager().getPackageInfo(id,0).versionName;
+            if(value!=null&&!value.isEmpty())version=" · "+value;
+        }catch(PackageManager.NameNotFoundException|SecurityException ignored){}
+        String summary=id+version+"\n\n"+tr("실행 경로","Launch target")+" · "+(ready?installedName(id):tr("찾지 못함","Not found"))+
             "\n"+tr("텍스트 수신","Text receiver")+" · "+(share?tr("등록됨","Registered"):tr("확인되지 않음","Not detected"))+
+            (ready?receiverStatus(id,"PNG","image/png",false)+receiverStatus(id,"JPEG","image/jpeg",false)
+                +receiverStatus(id,"PDF","application/pdf",false)
+                +receiverStatus(id,tr("PNG 여러 개","Multiple PNGs"),"image/png",true)
+                +receiverStatus(id,tr("PDF 여러 개","Multiple PDFs"),"application/pdf",true)
+                +"\n\n"+tr("공유 등록만 조회했습니다. 파일, 설명, 답변의 실제 전달 여부는 앱에서 확인하세요.",
+                    "Registration only. Check files, captions and reply sharing in the app."):"")+
             "\n\n"+(ready?(share?tr("테스트 문장을 공유해 실제 입력 화면을 확인하세요. 수신 앱의 동작은 버전에 따라 다릅니다.","Check which screen accepts the sample in the other app."):
             tr("복사 후 열기로 요청을 직접 붙여넣으세요.","Use copy and open, then paste manually.")):
             tr("설치 여부와 사용자 프로필을 확인하거나 다른 앱을 연결하세요.","Check installation and profile or choose another app."));
