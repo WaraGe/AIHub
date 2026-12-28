@@ -31,6 +31,13 @@ public class Checks {
             check(ProjectKeys.map("B",k).equals(k));
         }
         check(!ProjectKeys.prefix("ABC").startsWith(ProjectKeys.prefix("A")));
-        System.out.println("44 checks passed");
+        java.util.Set<String> common=ReplyDiff.common(java.util.Arrays.asList("공통 문장. 가격 1.5", "공통  문장. 가격 1.6"));
+        check(common.contains("공통 문장."));
+        check(common.size()==1);
+        check(ReplyDiff.parts("v0.2.8 update. OK!").size()==2);
+        check(ReplyDiff.common(java.util.Arrays.asList("A","a")).isEmpty());
+        check(ReplyDiff.parts("你好。再见！").size()==2);
+        check(ReplyDiff.common(java.util.Arrays.asList("A","A","B")).isEmpty());
+        System.out.println("50 checks passed");
     }
 }

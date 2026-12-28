@@ -22,7 +22,7 @@ def click(text,tap=True):
         (output/"last.xml").write_text(page)
         for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본"] else text in label):
+            if (label.casefold()==text.casefold() if text in ["SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap:shell("input","tap",(x+r)//2,(y+b)//2)
                 print("PASS",text,flush=True)
@@ -254,6 +254,27 @@ try:
     click("역할 분담",False)
     print("PASS unhide",flush=True)
     shot("restored")
+    click("보관함")
+    click("프로젝트 요약")
+    click("요약 작성·편집")
+    time.sleep(.8)
+    shell("input","text","Brief28")
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("저장")
+    for include in [False,True]:
+        if include:
+            click("보관함")
+            click("프로젝트 요약")
+            click("요청에 포함")
+            click("포함")
+        click("작업")
+        click("요청만 복사")
+        click("chatgpt.com")
+        click("붙여넣기")
+        click("공유받은 글",False)
+        assert ("Brief28" in (output/"last.xml").read_text())==include
+        click("취소")
+    print("PASS brief opt-in",flush=True)
     click("임시 작업")
     click("시작")
     click("임시 요청 입력")

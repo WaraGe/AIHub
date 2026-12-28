@@ -22,7 +22,7 @@ jobs:
           gradle-version: '8.9'
       - name: Test versions and URL validation
         run: |
-          javac -d /tmp/checks app/src/main/java/com/ukbuild/aihub/{Version,Links,PromptForm,ProjectKeys}.java checks/Checks.java
+          javac -d /tmp/checks app/src/main/java/com/ukbuild/aihub/{Version,Links,PromptForm,ProjectKeys,ReplyDiff}.java checks/Checks.java
           java -cp /tmp/checks com.ukbuild.aihub.Checks
       - run: gradle :app:assembleRelease
       - run: |
