@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
-            incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
+            incoming=state.preview;resumeEdit=state.edit;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -328,19 +328,37 @@ public class MainActivity extends Activity {
     boolean recentTarget(){
         return lastTarget>=0&&project().equals(lastProject)&&SystemClock.elapsedRealtime()-lastTime<1800000L&&agents(false).contains(lastTarget);
     }
+    // Never retain the view, spans, or a reference to the old activity.
+    private static final class PendingEdit {
+        final String text;
+        final int start,end;
+        PendingEdit(EditText field){
+            text=field.getText().toString();
+            start=Math.max(0,Math.min(text.length(),field.getSelectionStart()));
+            end=Math.max(0,Math.min(text.length(),field.getSelectionEnd()));
+        }
+    }
+    private PendingEdit resumeEdit;
+    private EditText editingShare;
     private void editIncoming(AlertDialog preview,String origin,Session original){
+        PendingEdit restored=resumeEdit;
+        resumeEdit=null;
         EditText field=new EditText(this);
         field.setSaveEnabled(false);
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         field.setImeOptions(field.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         field.setTextColor(fg);field.setMaxLines(10);field.setMinLines(3);
         field.setGravity(Gravity.TOP|Gravity.START);field.setPadding(dp(20),dp(12),dp(20),dp(12));
-        field.setText(incoming);
+        field.setText(restored==null?incoming:restored.text);
         AlertDialog editor=dialog(tr("공유 글 편집","Edit shared text")).setView(field)
             .setNegativeButton(tr("취소","Cancel"),null)
             .setPositiveButton(tr("미리보기에 적용","Apply to preview"),null).create();
+        editingShare=field;
+        editor.setOnDismissListener(d->{if(editingShare==field)editingShare=null;});
         display(editor);
-        field.requestFocus();field.setSelection(field.length());
+        field.requestFocus();
+        if(restored==null)field.setSelection(field.length());
+        else field.setSelection(restored.start,restored.end);
         editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             if(locked||previewDialog!=preview||session!=original||!project().equals(origin)){
                 editor.dismiss();return;
@@ -367,7 +385,7 @@ public class MainActivity extends Activity {
         previewDialog=dialog;
         dialog.setOnDismissListener(d->{
             if(previewDialog!=dialog)return;
-            incoming=null;previewDialog=null;
+            incoming=null;previewDialog=null;editingShare=null;resumeEdit=null;
             if(isFinishing()||isDestroyed()||isChangingConfigurations())return;
             if(session!=original||!project().equals(origin)){pendingTexts.clear();return;}
             incoming=pendingTexts.pollFirst();
@@ -389,6 +407,7 @@ public class MainActivity extends Activity {
                 else editIncoming(dialog,origin,original);
             });
         });
+        if(resumeEdit!=null)editIncoming(dialog,origin,original);
     }
     void myForms(){
         ArrayList<String> titles=new ArrayList<>();
@@ -954,7 +973,7 @@ public class MainActivity extends Activity {
     protected void onDestroy(){
         autosave.removeCallbacks(pendingSave);
         if(auth!=null){CancellationSignal old=auth;auth=null;old.cancel();}
-        for(AlertDialog d:new ArrayList<>(activeDialogs))if(d!=null&&d.isShowing())d.dismiss();
+        for(AlertDialog d:new ArrayList<>(activeDialogs))d.dismiss();
         super.onDestroy();
     }
     GradientDrawable shape(int color,int stroke){
@@ -1071,6 +1090,7 @@ public class MainActivity extends Activity {
     java.util.function.Supplier<Comparison> captureComparison;
     static final class Retained {
         Comparison comparison;
+        PendingEdit edit;
         ArrayDeque<String> queued;
         Intent waitingShare,waitingResult;
         int resultCode,resultKind;
@@ -1086,6 +1106,8 @@ public class MainActivity extends Activity {
         state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
         state.queued=new ArrayDeque<>(pendingTexts);
+        if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
+            ?new PendingEdit(editingShare):resumeEdit;
         state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
