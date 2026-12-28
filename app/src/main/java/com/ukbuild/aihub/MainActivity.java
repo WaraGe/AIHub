@@ -374,7 +374,7 @@ public class MainActivity extends Activity {
                 for(int index=0;index<bodies.size();index++)bodies.get(index).setText(marked.get(index));
                 boolean[] markedOn={true};
                 TextView toggle=action(tr("원문 보기","Show original"),()->{});
-                toggle.setOnClickListener(v->{
+                toggle.setOnClickListener(view->{
                     markedOn[0]=!markedOn[0];
                     for(int index=0;index<bodies.size();index++)bodies.get(index).setText(markedOn[0]?marked.get(index):replies.get(index));
                     toggle.setText(markedOn[0]?tr("원문 보기","Show original"):tr("차이 강조","Highlight differences"));
