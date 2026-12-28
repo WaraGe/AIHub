@@ -6,6 +6,8 @@
 
 <h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
 
+**0.3.7** · 답변 나란히 보기에서 ‘스크롤 위치 함께 맞추기’를 켜면 두 답변이 같은 비율로 이동합니다. 창 높이 500dp 이상에서 사용할 수 있습니다.
+
 **한국어** · [English](README.en.md)
 
 <p align="center">
@@ -13,7 +15,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.6/AIHub-0.3.6.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.6-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.7/AIHub-0.3.7.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.7-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -171,7 +173,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.3.6.apk
+apksigner verify --print-certs AIHub-0.3.7.apk
 ~~~
 
 </div>
