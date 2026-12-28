@@ -73,12 +73,17 @@ public class MainActivity extends Activity {
             }
             number("rules20",1);
         }
-        if(getLastNonConfigurationInstance() instanceof Session)session=(Session)getLastNonConfigurationInstance();
+        if(getLastNonConfigurationInstance() instanceof Retained){
+            Retained state=(Retained)getLastNonConfigurationInstance();
+            session=state.session;ownToken=state.token;
+            incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;
+            lastTarget=state.target;lastTime=state.time;lastProject=state.project;
+        }
         if(b!=null)page=b.getInt("page");
         show();
         if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(b==null)receive(getIntent());
-        else{exportKey=b.getString("export");incoming=b.getString("incoming");if(incoming!=null)preview();}
+        else{exportKey=b.getString("export");if(incoming!=null)preview();}
     }
     void quick(Intent intent){
         if(!"com.ukbuild.aihub.OPEN".equals(intent.getAction())||intent.getComponent()==null||
@@ -87,7 +92,7 @@ public class MainActivity extends Activity {
         if(id>=0&&agents(false).contains(id)&&(!pkg(id).isEmpty()||valid(url(id))))open(id,null);
         else{page=0;scroll=null;show();}
     }
-    protected void onSaveInstanceState(Bundle b){save();if(session==null)b.putString("incoming",incoming);b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onSaveInstanceState(Bundle b){save();b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     protected void onPause(){save();super.onPause();}
     String incoming;
     String displayProject(){if(session!=null)return tr("임시 작업","Temporary");return project().equals("기본")?tr("기본","Default"):project();}
@@ -142,7 +147,7 @@ public class MainActivity extends Activity {
         if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
             toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
         }
-        if(incoming!=null){toast(tr("열린 미리보기를 먼저 닫으세요","Close the current preview first"));return;}
+        if(previewDialog!=null&&previewDialog.isShowing()){toast(tr("열린 미리보기를 먼저 닫으세요","Close the current preview first"));return;}
         incoming=raw.toString();preview();
     }
     void pasteText(){
@@ -157,6 +162,7 @@ public class MainActivity extends Activity {
     boolean recentTarget(){
         return lastTarget>=0&&project().equals(lastProject)&&SystemClock.elapsedRealtime()-lastTime<1800000L&&agents(false).contains(lastTarget);
     }
+    AlertDialog previewDialog;
     void preview(){
         String value=incoming;
         if(value==null)return;
@@ -169,7 +175,8 @@ public class MainActivity extends Activity {
             choose(displayProject(),options,j->{if(j==0)saveSharedReply(value);else changeDraft(value);});
         });
         AlertDialog dialog=b.create();
-        dialog.setOnDismissListener(d->{if(incoming==value)incoming=null;});
+        previewDialog=dialog;
+        dialog.setOnDismissListener(d->{if(previewDialog==dialog){incoming=null;previewDialog=null;}});
         display(dialog);
     }
     void myForms(){
@@ -640,7 +647,20 @@ public class MainActivity extends Activity {
         final HashSet<Integer> active=new HashSet<>();
     }
     Session session;
-    public Object onRetainNonConfigurationInstance(){save();return session;}
+    static final class Retained {
+        Session session;
+        String token,preview,readProject,pendingShare,project;
+        int target;
+        long time;
+    }
+    public Object onRetainNonConfigurationInstance(){
+        save();
+        Retained state=new Retained();
+        state.session=session;state.token=ownToken;
+        state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;
+        state.target=lastTarget;state.time=lastTime;state.project=lastProject;
+        return state;
+    }
     boolean secure(){return session!=null||num("privacy")==2;}
     void applyProtection(){
         if(secure())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -1468,7 +1488,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.3.5",19));
+        root.addView(label("AIHub  ·  0.3.6",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1506,7 +1526,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.5","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.6","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;

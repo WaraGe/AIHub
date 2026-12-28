@@ -153,6 +153,12 @@ try:
     click("AIHubTest42",False)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/html","--es","android.intent.extra.HTML_TEXT","HTMLSample42","-p",pkg)
     click("HTMLSample42",False)
+    shell("wm","size","1200x1840")
+    time.sleep(1)
+    click("HTMLSample42",False)
+    shell("wm","size","1280x1920")
+    time.sleep(1)
+    click("HTMLSample42",False)
     click("취소")
     click("공통 작업 공간",False)
     assert "HTMLSample42" not in (output/"last.xml").read_text()
@@ -344,3 +350,4 @@ try:
 finally:
     shot("last")
     (output/"crash.txt").write_text(adb("logcat","-b","crash","-d"))
+
