@@ -1572,7 +1572,7 @@ public class MainActivity extends Activity {
             for(String pr:get("projects","기본").split("\n")){
                 String field=ProjectKeys.prefix(pr)+"useExtra"+i;
                 reset|="yes".equals(p.getString(field,""));
-                changes.remove(field);
+                changes.remove(field).remove(ProjectKeys.prefix(pr)+"verdict"+i);
             }
             if(lastTarget==i)lastTarget=-1;
         }
@@ -1684,8 +1684,8 @@ public class MainActivity extends Activity {
                 }
                 String next=which==AlertDialog.BUTTON_NEUTRAL?old+"\n\n"+text:text;
                 if(next.length()>50000){toast(tr("합친 답변은 5만 자까지 가능합니다","Combined reply exceeds 50,000 characters"));return;}
-                if(target==null){local(k,next);original.active.add(id);}
-                else p.edit().putString(field,next).apply();
+                if(target==null){replaceReply(id,next);original.active.add(id);}
+                else p.edit().putString(field,next).remove(ProjectKeys.prefix(target)+"verdict"+id).apply();
                 if(target==null||target.equals(project())){page=0;scroll=null;show();}
                 if(previewDialog!=null)previewDialog.dismiss();
                 toast(title+" · "+name(id)+tr(" 답변 저장 완료"," reply saved"));
@@ -1866,7 +1866,7 @@ public class MainActivity extends Activity {
                 if(use)change.putString(key("role"+i),o.getString("ai"+i));
                 if(full)change.putString(key("answer"+i),o.optString("reply"+i,""));
                 if(full&&o.has("supplements"))change.putString(key("extraDraft"+i),o.getJSONObject("supplements").optString(String.valueOf(i),""));
-                change.remove(key("useExtra"+i));
+                change.remove(key("useExtra"+i)).remove(key("verdict"+i));
             }
             change.apply();
             lastTarget=-1;
@@ -1888,17 +1888,113 @@ public class MainActivity extends Activity {
         if(n==0)root.addView(label(tr("저장된 항목이 없습니다.","No saved items"),14));
         else button(tr("전체 삭제","Delete all"),()->confirm(title+tr(" 전체 삭제"," · Delete all"),()->{for(int i=0;i<20;i++)p.edit().remove(k+i).apply();}));
     }
+    private String verdictLabel(String code){
+        switch(code){
+            case "accept":return tr("채택","Accepted");
+            case "hold":return tr("보류","On hold");
+            case "exclude":return tr("제외","Excluded");
+            default:return tr("미검토","Unreviewed");
+        }
+    }
+    private void replaceReply(int id,String value){
+        String field="answer"+id;
+        if(value.equals(local(field)))return;
+        if(session==null)p.edit().putString(key(field),value).remove(key("verdict"+id)).apply();
+        else{session.data.remove("verdict"+id);local(field,value);}
+    }
+    private void decisions(){
+        ArrayList<Integer> ids=new ArrayList<>();
+        ArrayList<String> labels=new ArrayList<>();
+        for(int id:agents(false)){
+            if(local("answer"+id).isEmpty())continue;
+            ids.add(id);
+            labels.add(name(id)+" · "+verdictLabel(local("verdict"+id).split("\n",2)[0]));
+        }
+        labels.add(tr("채택한 답변 미리보기","Preview accepted replies"));
+        choose(tr("답변 판단 · ","Reply decisions · ")+displayProject(),labels.toArray(new String[0]),n->{
+            if(n==ids.size()){previewDecisions();return;}
+            int id=ids.get(n);
+            String answer=local("answer"+id),origin=project();
+            Session original=session;
+            String[] saved=local("verdict"+id).split("\n",2);
+            String[] codes={"accept","hold","exclude",""};
+            LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
+            RadioGroup options=new RadioGroup(this);
+            for(int i=0;i<codes.length;i++){
+                RadioButton item=new RadioButton(this);
+                item.setId(View.generateViewId());item.setText(verdictLabel(codes[i]));item.setTextColor(fg);
+                options.addView(item);
+                if(codes[i].equals(saved[0]))options.check(item.getId());
+            }
+            panel.addView(options);
+            EditText note=new EditText(this);
+            note.setSaveEnabled(false);note.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            note.setHint(tr("이유 (선택, 200자)","Reason (optional, 200 characters)"));
+            note.setTextColor(fg);note.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+            note.setSingleLine(true);note.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(200)});
+            if(saved.length==2)note.setText(saved[1]);
+            panel.addView(note);
+            panel.addView(label(answer,15));
+            ScrollView container=new ScrollView(this);container.addView(panel);
+            display(dialog(name(id)).setView(container)
+                .setPositiveButton(tr("적용","Apply"),(dlg,which)->{
+                    if(session!=original||!origin.equals(project())||!answer.equals(local("answer"+id))){
+                        toast(tr("답변이 변경되었습니다. 다시 확인하세요","Reply changed. Review it again."));return;
+                    }
+                    int i=options.indexOfChild(options.findViewById(options.getCheckedRadioButtonId()));
+                    if(i<0)return;
+                    local("verdict"+id,codes[i].isEmpty()?"":codes[i]+"\n"+note.getText().toString().trim());
+                    decisions();
+                }).setNegativeButton(tr("취소","Cancel"),null).create());
+        });
+    }
+    private String acceptedText(){
+        StringBuilder text=new StringBuilder();
+        for(int id:agents(false)){
+            String[] decision=local("verdict"+id).split("\n",2);
+            String reply=local("answer"+id);
+            if(!decision[0].equals("accept")||reply.isEmpty())continue;
+            if(text.length()>0)text.append("\n\n");
+            text.append("— ").append(name(id)).append(" —\n");
+            if(decision.length==2&&!decision[1].isEmpty())text.append(tr("채택 이유 · ","Reason · ")).append(decision[1]).append("\n");
+            text.append(reply);
+            if(text.length()>50000)return null;
+        }
+        return text.toString();
+    }
+    private void previewDecisions(){
+        String text=acceptedText(),origin=project();
+        Session original=session;
+        if(text==null||text.isEmpty()){
+            toast(text==null?tr("5만 자를 넘습니다. 선택을 줄이세요","Over 50,000 characters. Choose fewer replies."):tr("먼저 답변을 채택하세요","Accept a reply first"));
+            decisions();return;
+        }
+        display(dialog(tr("채택한 답변 · ","Accepted replies · ")+displayProject()).setMessage(text)
+            .setNegativeButton(tr("닫기","Close"),null)
+            .setPositiveButton(tr("복사","Copy"),(dlg,which)->{
+                if(session!=original||!origin.equals(project())||!text.equals(acceptedText())){
+                    toast(tr("선택이 바뀌었습니다. 다시 확인하세요","Selection changed. Review again."));return;
+                }
+                try{writeClipboard(text);toast(tr("채택한 답변을 복사했습니다","Accepted replies copied"));}
+                catch(SecurityException e){toast(tr("복사 실패","Copy failed"));}
+            }).create());
+    }
     void review(){
         List<Integer> reviewOrder=session==null?route():Collections.emptyList();
         int available=0;
         for(int id:agents(false))if(!local("answer"+id).isEmpty())available++;
-        if(available>=2)button(tr("답변 나란히 보기","Side by side"),this::compareReplies);
+        if(available>0){
+            LinearLayout tools=row();
+            if(available>=2)cell(tools,action(tr("답변 나란히 보기","Side by side"),this::compareReplies));
+            cell(tools,action(tr("답변 판단","Reply decisions"),this::decisions));
+        }
         root.addView(heading(tr("답변 비교","Compare replies"),21));
         if(session==null)root.addView(label(tr("답변을 직접 붙여넣으세요. 프로젝트별로 이 기기에 보관됩니다.","Paste replies here. Saved locally per project."),14));
         for(int i:agents(false)){
             String k="answer"+i,answer=local(k);
             if(!selected(i)&&answer.isEmpty()&&!reviewOrder.contains(i))continue;
-            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->{local(k,s);return true;}));
+            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->{replaceReply(i,s);return true;}));
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();
@@ -1915,7 +2011,7 @@ public class MainActivity extends Activity {
                     open(next,text);
                 });
             }));
-            cell(l,action(tr("삭제","Delete"),()->confirm(tr("답변 삭제","Delete reply"),()->local(k,""))));
+            cell(l,action(tr("삭제","Delete"),()->confirm(tr("답변 삭제","Delete reply"),()->replaceReply(i,""))));
         }
     }
     String[] projectList(boolean archived){
@@ -2039,7 +2135,7 @@ public class MainActivity extends Activity {
             if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
                 if(num("quick")==i+1)number("quick",0);
                 p.edit().remove("name"+i).remove("pkg"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply();
-                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/answer"+i).remove("pr/"+pr+"/sel"+i).remove("pr/"+pr+"/role"+i).remove("pr/"+pr+"/extraDraft"+i).remove("pr/"+pr+"/useExtra"+i).apply();
+                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/verdict"+i).remove("pr/"+pr+"/answer"+i).remove("pr/"+pr+"/sel"+i).remove("pr/"+pr+"/role"+i).remove("pr/"+pr+"/extraDraft"+i).remove("pr/"+pr+"/useExtra"+i).apply();
             }));
         }
     }
