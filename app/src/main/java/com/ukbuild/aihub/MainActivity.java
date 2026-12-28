@@ -1375,7 +1375,7 @@ public class MainActivity extends Activity {
             String k="answer"+id;
             String field=target==null?k:ProjectKeys.prefix(target)+k;
             String old=target==null?local(k):p.getString(field,"");
-            if(old.equals(text)||old.endsWith("\n\n"+text)){
+            if(old.equals(text)){
                 display(dialog(title+" · "+name(id)).setMessage(tr("이미 저장된 답변입니다","Reply already saved"))
                     .setPositiveButton(tr("닫기","Close"),(dlg,which)->{if(previewDialog!=null)previewDialog.dismiss();}).create());return;
             }
@@ -1397,6 +1397,16 @@ public class MainActivity extends Activity {
                 .setPositiveButton(old.isEmpty()?tr("답변 저장","Save reply"):tr("기존 답변 교체","Replace reply"),saveReply)
                 .setNegativeButton(tr("취소","Cancel"),null);
             if(!old.isEmpty())replyDialog.setNeutralButton(tr("답변에 이어 붙이기","Append reply"),saveReply);
+            if(old.endsWith("\n\n"+text)){
+                // A paragraph boundary need not be a reply boundary.
+                display(dialog(title+" · "+name(id))
+                    .setMessage(tr("기존 답변 끝과 같습니다. 별도 답변인지 확인하세요.\n\n",
+                        "This matches the end of the saved reply. Check whether this is a separate reply.\n\n")+text)
+                    .setNegativeButton(tr("돌아가기","Back"),null)
+                    .setNeutralButton(tr("건너뛰기","Skip"),(a,b)->{if(previewDialog!=null)previewDialog.dismiss();})
+                    .setPositiveButton(tr("저장 옵션","Save options"),(a,b)->display(replyDialog.create())).create());
+                return;
+            }
             display(replyDialog.create());
         });
     }

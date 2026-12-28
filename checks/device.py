@@ -338,8 +338,12 @@ try:
         click("기본")
         click("Pickle")
         if duplicate:
-            click("이미 저장된 답변입니다",False)
-            click("닫기")
+            click("기존 답변 끝과 같습니다",False)
+            click("저장 옵션")
+            click("답변에 이어 붙이기",False)
+            click("취소")
+            click("LateReply39",False)
+            click("취소")
         else:
             click("답변에 이어 붙이기")
         click("OtherDraft25",False)
@@ -379,6 +383,7 @@ try:
     shell("input","swipe","1000","1560","1000","300","450")
     click("LateReply39",False)
     assert "ExampleReply42" in (output/"last.xml").read_text()
+    assert (output/"last.xml").read_text().count("LateReply39")==1
     print("PASS project isolation",flush=True)
     click("보관함")
     click("숨긴 프로젝트")
