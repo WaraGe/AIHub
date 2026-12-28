@@ -328,15 +328,39 @@ public class MainActivity extends Activity {
     boolean recentTarget(){
         return lastTarget>=0&&project().equals(lastProject)&&SystemClock.elapsedRealtime()-lastTime<1800000L&&agents(false).contains(lastTarget);
     }
+    private void editIncoming(AlertDialog preview,String origin,Session original){
+        EditText field=new EditText(this);
+        field.setSaveEnabled(false);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        field.setImeOptions(field.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        field.setTextColor(fg);field.setMaxLines(10);field.setMinLines(3);
+        field.setGravity(Gravity.TOP|Gravity.START);field.setPadding(dp(20),dp(12),dp(20),dp(12));
+        field.setText(incoming);
+        AlertDialog editor=dialog(tr("공유 글 편집","Edit shared text")).setView(field)
+            .setNegativeButton(tr("취소","Cancel"),null)
+            .setPositiveButton(tr("미리보기에 적용","Apply to preview"),null).create();
+        display(editor);
+        field.requestFocus();field.setSelection(field.length());
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(locked||previewDialog!=preview||session!=original||!project().equals(origin)){
+                editor.dismiss();return;
+            }
+            String edited=field.getText().toString();
+            if(edited.length()>50000||edited.trim().isEmpty()){
+                field.setError(tr("1~50,000자를 입력하세요","Enter 1–50,000 characters"));return;
+            }
+            incoming=edited;
+            preview.setMessage(edited);
+            editor.dismiss();
+        });
+    }
     AlertDialog previewDialog;
     void preview(){
-        String value=incoming;
-        if(value==null||locked)return;
-        String sample=value;
+        if(incoming==null||locked)return;
         String origin=project();
         Session original=session;
         AlertDialog.Builder b=dialog(tr("공유받은 글","Shared text")+" · "+displayProject())
-            .setMessage(sample).setNegativeButton(tr("취소","Cancel"),null)
+            .setMessage(incoming).setNegativeButton(tr("취소","Cancel"),null)
             .setPositiveButton(tr("초안에 추가","Append"),null);
         b.setNeutralButton(tr("답변 저장 등","More"),null);
         AlertDialog dialog=b.create();
@@ -351,15 +375,18 @@ public class MainActivity extends Activity {
         });
         display(dialog);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
-            String next=local("draft").isEmpty()?value:local("draft")+"\n\n"+value;
+            if(previewDialog!=dialog||session!=original||!project().equals(origin)||incoming==null)return;
+            String next=local("draft").isEmpty()?incoming:local("draft")+"\n\n"+incoming;
             if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
             changeDraft(next);dialog.dismiss();
         });
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view->{
-            String[] options={tr("AI 답변으로 저장","Save as AI reply"),tr("초안 교체","Replace draft")};
+            String[] options={tr("AI 답변으로 저장","Save as AI reply"),tr("초안 교체","Replace draft"),tr("공유 글 편집","Edit shared text")};
             choose(displayProject(),options,j->{
-                if(j==0)saveSharedReply(value);
-                else{changeDraft(value);dialog.dismiss();}
+                if(previewDialog!=dialog||session!=original||!project().equals(origin)||incoming==null)return;
+                if(j==0)saveSharedReply(incoming);
+                else if(j==1){changeDraft(incoming);dialog.dismiss();}
+                else editIncoming(dialog,origin,original);
             });
         });
     }
