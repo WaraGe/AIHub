@@ -11,7 +11,7 @@
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.4/AIHub-0.3.4.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.3.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.6/AIHub-0.3.6.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.3.6-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -33,6 +33,10 @@ AIHub organizes prompts and replies on Android. Assign each service a role and s
 - Search installed apps by name or package. Disable the text-share filter to find copy-and-open targets. Actual Pickle and Muse support remains unverified.
 - Preview UTF-8 files up to 50,000 characters in Library or append partial replies to an existing answer.
 - Use custom review criteria or shuffle and number reply headings. Names in the body remain visible.
+
+**Settings → Check for updates** shows release notes and the SHA-256 supplied by GitHub. When a matching official APK is available, download it in your browser and compare its checksum before installing.
+
+Shared previews and pending file requests survive window resizing in memory, but are lost if the process ends.
 
 ## Get started
 
@@ -92,7 +96,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.3.4](https://github.com/WaraGe/AIHub/actions/runs/52215615797)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.3.6](https://github.com/WaraGe/AIHub/actions/runs/52220134077)
 
 <a id="looks"></a>
 
@@ -121,7 +125,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.3.4.apk
+apksigner verify --print-certs AIHub-0.3.6.apk
 ~~~
 
 </div>
@@ -152,3 +156,4 @@ Signing certificate SHA-256
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
 
 </div>
+

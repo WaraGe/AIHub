@@ -13,7 +13,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.4/AIHub-0.3.4.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.6/AIHub-0.3.6.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.6-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -35,6 +35,10 @@
 - 설치된 앱 선택에서 이름이나 패키지명으로 검색하세요. ‘텍스트 공유 지원 앱만’을 끄면 복사 후 열기로 연결할 앱도 찾을 수 있습니다. 피클과 Muse의 실제 수신 여부는 앱 버전에 따라 직접 확인하세요.
 - 보관함에서 UTF-8 파일을 5만 자까지 미리 보고 가져올 수 있습니다. 나눠 받은 답변은 기존 답변에 이어 붙이세요.
 - 답변 비교에서 검토 기준을 직접 정하거나 제목을 번호로 바꿀 수 있습니다. 본문 속 이름은 그대로 남습니다.
+
+**설정 → 업데이트 확인**에서 버전과 변경 사항을 확인할 수 있어요. GitHub가 제공한 SHA-256과 해당 버전의 공식 APK 주소가 있으면 브라우저로 다운로드할 수 있습니다. 설치 전 해시를 직접 비교하세요.
+
+분할 화면 크기를 바꾸면 공유 미리보기와 파일 선택 중인 요청을 메모리에서 이어받습니다. 프로세스가 종료되면 사라집니다.
 
 ## 처음 사용하기
 
@@ -127,7 +131,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52215615797)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52220134077)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -167,7 +171,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.3.4.apk
+apksigner verify --print-certs AIHub-0.3.6.apk
 ~~~
 
 </div>
@@ -211,3 +215,4 @@ AIHub is an Android 9+ workspace for your existing AI subscriptions. Assign role
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
 
 </div>
+
