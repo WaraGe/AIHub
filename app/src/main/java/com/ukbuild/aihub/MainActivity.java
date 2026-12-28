@@ -918,7 +918,23 @@ public class MainActivity extends Activity {
     }
     GradientDrawable shape(int color,int stroke){
         GradientDrawable d=new GradientDrawable();
-        d.setColor(color);d.setCornerRadius(dp(22));d.setStroke(dp(1),stroke);return d;
+        d.setColor(color);d.setCornerRadius(dp(22));
+        if(color==card || color==bg || stroke==accent || color==accent){
+            d.setOrientation(GradientDrawable.Orientation.TL_BR);
+            int gleam=dark?0xff444554:0xffffffff;
+            int edge=dark?0xff181a25:0xffe6eafa;
+            d.setColors(new int[]{mixGlass(color,gleam, color==accent?8:48),color,mixGlass(color,edge,65)});
+            if(stroke==0||stroke==card)stroke=dark?0x38ffffff:0x30364e91;
+        }
+        d.setStroke(dp(1),stroke);return d;
+    }
+    int mixGlass(int a,int b,int weight){
+        return Color.rgb((Color.red(a)*(100-weight)+Color.red(b)*weight)/100,
+            (Color.green(a)*(100-weight)+Color.green(b)*weight)/100,
+            (Color.blue(a)*(100-weight)+Color.blue(b)*weight)/100);
+    }
+    android.graphics.drawable.Drawable water(GradientDrawable surface){
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x40ffffff:0x344e66ff),surface,shape(0xffffffff,0));
     }
     TextView label(String s,int size){
         TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(fg);t.setText(s);
@@ -933,7 +949,7 @@ public class MainActivity extends Activity {
     }
     TextView action(String title,Runnable call){
         TextView t=label(title,15);t.setMinHeight(dp(50));t.setGravity(Gravity.CENTER);
-        t.setBackground(shape(card,0));t.setOnClickListener(v->{save();call.run();});return t;
+        t.setBackground(water(shape(card,0)));t.setOnClickListener(v->{save();call.run();});return t;
     }
     void button(String title,Runnable call){cell(row(),action(title,call));}
     interface Pick {void run(int i);}
@@ -948,7 +964,21 @@ public class MainActivity extends Activity {
             public void onViewAttachedToWindow(View v){}
             public void onViewDetachedFromWindow(View v){activeDialogs.remove(d);v.removeOnAttachStateChangeListener(this);}
         });
-        if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
+        if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();GradientDrawable panel=shape(bg,card);panel.setCornerRadius(dp(30));d.getWindow().setBackgroundDrawable(panel);d.getWindow().setDimAmount(.42f);
+        ListView menu=d.getListView();
+        if(menu!=null){
+            menu.setDivider(null);
+            menu.setSelector(water(shape(0,0)));menu.setDrawSelectorOnTop(true);
+            menu.setPadding(dp(8),dp(4),dp(8),dp(4));
+        }
+        for(int button:new int[]{-1,-2,-3}){
+            Button item=d.getButton(button);
+            if(item!=null && item.getVisibility()==View.VISIBLE){
+                item.setTextColor(accent);
+                item.setBackground(water(shape(card,0)));
+                item.setPadding(dp(12),dp(6),dp(12),dp(6));
+            }
+        }}
     void choose(String title,String[] options,Pick fun){
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
@@ -1096,11 +1126,11 @@ public class MainActivity extends Activity {
             root.addView(label(tr("임시 작업","Temporary workspace"),28));
             temporaryWork();setContentView(frame);ScrollView tmp=scroll;tmp.post(()->tmp.scrollTo(0,y));return;
         }
-        LinearLayout nav=new LinearLayout(this);glass(frame,nav,scroll);
+        LinearLayout nav=new LiquidTabs();glass(frame,nav,scroll);
         for(int i=0;i<tabs.length;i++){
-            int id=i;TextView t=action(tabs[i],()->{page=id;scroll=null;show();});
+            int id=i;TextView t=action(tabs[i],()->{previousTab=dragOrigin>=0?dragOrigin:page;dragOrigin=-1;page=id;scroll=null;show();});
             t.setTextSize(14);t.setPadding(0,dp(10),0,dp(10));
-            t.setBackground(shape(i==page?(dark?0x404e66ff:0x204e66ff):0,0));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
+            t.setSelected(i==page);t.setBackground(water(shape(0,0)));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
             cell(nav,t);
         }
         root.addView(label(page==0?"AIHub":tabs[page],31));
@@ -1112,17 +1142,83 @@ public class MainActivity extends Activity {
         Insets ime=insets.getInsets(WindowInsets.Type.ime());
         view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
     }
+    float previousTab=-1,dragOrigin=-1;
+    final class LiquidTabs extends LinearLayout {
+        final int selected=MainActivity.this.page;
+        final boolean motion=num("reduce")==0 && android.animation.ValueAnimator.areAnimatorsEnabled();
+        final GradientDrawable lens=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            dark?new int[]{0x886777c6,0x48364491,0x664960aa}:new int[]{0xfaffffff,0xbcd4dcff,0xdde7edff});
+        float position,downX;
+        boolean dragging;
+        android.animation.ValueAnimator travel;
+        LiquidTabs(){
+            super(MainActivity.this);
+            lens.setStroke(dp(1),dark?0x77ffffff:0xffffffff);
+            lens.setCornerRadius(dp(28));
+            position=motion && previousTab>=0?previousTab:selected;
+            previousTab=-1;
+            if(position!=selected)settle();
+        }
+        void settle(){
+            if(travel!=null)travel.cancel();
+            if(!motion){position=selected;invalidate();return;}
+            travel=android.animation.ValueAnimator.ofFloat(position,selected);
+            travel.setDuration(310);
+            travel.setInterpolator(new android.view.animation.OvershootInterpolator(.72f));
+            travel.addUpdateListener(a->{position=(float)a.getAnimatedValue();invalidate();});
+            travel.start();
+        }
+        float unit(){return Math.max(1f,(getWidth()-getPaddingLeft()-getPaddingRight())/(float)Math.max(1,getChildCount()));}
+        float at(float x){
+            float index=(x-getPaddingLeft())/unit()-.5f;
+            if(getLayoutDirection()==View.LAYOUT_DIRECTION_RTL)index=getChildCount()-1-index;
+            return Math.max(0,Math.min(getChildCount()-1,index));
+        }
+        @Override protected void dispatchDraw(Canvas c){
+            float index=getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?getChildCount()-1-position:position;
+            float cx=getPaddingLeft()+unit()*(index+.5f);
+            float half=unit()*.5f-dp(2)+(dragging && motion?dp(5):0);
+            int inset=dp(dragging && motion?3:6);
+            lens.setBounds(Math.round(cx-half),inset,Math.round(cx+half),getHeight()-inset);
+            lens.draw(c);super.dispatchDraw(c);
+        }
+        @Override public boolean onInterceptTouchEvent(MotionEvent e){
+            if(e.getActionMasked()==MotionEvent.ACTION_DOWN)downX=e.getX();
+            if(e.getActionMasked()==MotionEvent.ACTION_MOVE && Math.abs(e.getX()-downX)>ViewConfiguration.get(getContext()).getScaledTouchSlop()){
+                if(travel!=null)travel.cancel();
+                dragging=true;position=at(e.getX());invalidate();return true;
+            }
+            return false;
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            if(!dragging)return super.onTouchEvent(e);
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_MOVE){position=at(e.getX());invalidate();}
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+                dragging=false;
+                int target=Math.round(at(e.getX()));
+                if(action==MotionEvent.ACTION_UP && target!=selected && e.getY()>=0 && e.getY()<getHeight()){
+                    dragOrigin=position;getChildAt(target).performClick();dragOrigin=-1;
+                }else settle();
+            }
+            return true;
+        }
+        @Override protected void onDetachedFromWindow(){
+            if(travel!=null)travel.cancel();
+            super.onDetachedFromWindow();
+        }
+    }
     void glass(FrameLayout frame,LinearLayout nav,ScrollView source){
         FrameLayout bar=new FrameLayout(this);
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,dp(66),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         lp.setMargins(dp(16),0,dp(16),dp(14));
-        bar.setBackground(shape(bg,0));bar.setClipToOutline(true);bar.setElevation(dp(8));
+        GradientDrawable base=shape(bg,0);base.setCornerRadius(dp(33));bar.setBackground(base);bar.setClipToOutline(true);bar.setElevation(dp(8));
         frame.addView(bar,lp);
         ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.FIT_XY);
         bar.addView(backdrop);
         GradientDrawable tint=shape(dark?0xcc141419:0xccffffff,dark?0x55ffffff:0xffdedfea);
         tint.setColors(dark?new int[]{0xdd34343b,0xcc101015}:new int[]{0xfaffffff,0xbbe7eaff});
-        nav.setBackground(tint);nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
+        tint.setCornerRadius(dp(33));nav.setBackground(tint);nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
         Runnable reveal=()->bar.animate().translationY(0).alpha(1).setDuration(210).start();
         if(Build.VERSION.SDK_INT>=31&&num("reduce")==0){
             backdrop.setRenderEffect(RenderEffect.createBlurEffect(dp(13),dp(13),Shader.TileMode.CLAMP));
@@ -1509,7 +1605,7 @@ public class MainActivity extends Activity {
             TextView t=action((active?"✓  ":"")+name(i)+"\n"+(!pkg(i).isEmpty()?role(i)+"\n"+destination(i):(valid(url(i))?role(i):tr("연결 설정 필요","Link service"))),()->{
                 p.edit().putBoolean(key("sel"+i),!active).apply();show();
             });
-            t.setMinHeight(dp(90));t.setBackground(shape(active?(dark?0xff20233b:0xffeef0ff):card,active?accent:0));
+            t.setMinHeight(dp(90));t.setBackground(water(shape(active?(dark?0xff20233b:0xffeef0ff):card,active?accent:0)));
             t.setTextColor(active?accent:fg);t.setSelected(active);
             t.setOnLongClickListener(v->{open(i,null);return true;});cell(line,t);
         }
@@ -1526,7 +1622,7 @@ public class MainActivity extends Activity {
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
             pick(true,i->open(i,request(i)));
         });
-        send.setBackground(shape(accent,0));send.setTextColor(bg);cell(row(),send);
+        send.setBackground(water(shape(accent,0)));send.setTextColor(bg);cell(row(),send);
         LinearLayout shortcuts=row();
         cell(shortcuts,action(tr("요청만 복사","Copy only"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
