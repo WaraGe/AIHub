@@ -13,7 +13,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.0/AIHub-0.3.0.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.4/AIHub-0.3.4.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.3.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -29,6 +29,12 @@
 4. **PC 또는 다른 앱에 공유**에서 파일 1개를 첨부할 수 있습니다. 파일과 글을 모두 받는지는 대상 앱에서 확인하세요. 설정의 분할 화면은 기기가 지원하는 경우에 적용됩니다.
 
 **개인정보**　임시 작업은 앱을 종료하면 사라질 수 있습니다. 외부 앱과 클립보드의 사본은 별도로 남을 수 있어요. 설정에서 최근 앱 미리보기 숨김, 캡처 차단 또는 AIHub가 복사한 현재 항목 지우기를 선택할 수 있습니다.
+
+### 앱 연결과 답변 정리
+
+- 설치된 앱 선택에서 이름이나 패키지명으로 검색하세요. ‘텍스트 공유 지원 앱만’을 끄면 복사 후 열기로 연결할 앱도 찾을 수 있습니다. 피클과 Muse의 실제 수신 여부는 앱 버전에 따라 직접 확인하세요.
+- 보관함에서 UTF-8 파일을 5만 자까지 미리 보고 가져올 수 있습니다. 나눠 받은 답변은 기존 답변에 이어 붙이세요.
+- 답변 비교에서 검토 기준을 직접 정하거나 제목을 번호로 바꿀 수 있습니다. 본문 속 이름은 그대로 남습니다.
 
 ## 처음 사용하기
 
@@ -121,7 +127,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52207258523)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52215615797)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -161,7 +167,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.3.0.apk
+apksigner verify --print-certs AIHub-0.3.4.apk
 ~~~
 
 </div>
