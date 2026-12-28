@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
             Retained state=(Retained)getLastNonConfigurationInstance();
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;resumeCompare=state.comparison;
+            if(state.queued!=null)pendingTexts.addAll(state.queued);
             incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
@@ -111,7 +112,7 @@ public class MainActivity extends Activity {
     private boolean locked,foreground;
     private View shield;
     private CancellationSignal auth;
-    private final Set<AlertDialog> activeDialogs=Collections.newSetFromMap(new WeakHashMap<AlertDialog,Boolean>());
+    private final Set<AlertDialog> activeDialogs=new LinkedHashSet<>();
     private Intent waitingShare,waitingResult;
     private int resultCode,resultKind;
     private boolean useLock(){return Build.VERSION.SDK_INT>=30&&num("appLock")==1;}
@@ -177,10 +178,10 @@ public class MainActivity extends Activity {
             Intent data=waitingResult;waitingResult=null;
             handleResult(request,resultCode,data);
         }
+        if(incoming!=null&&previewDialog==null)preview();
         if(waitingShare!=null){
             Intent pending=waitingShare;waitingShare=null;receive(pending);
-        }else if(incoming!=null&&previewDialog==null)preview();
-        else if(resumeCompare!=null)restoreComparison();
+        }else if(incoming==null&&resumeCompare!=null)restoreComparison();
     }
     @Override protected void onStart(){super.onStart();foreground=true;}
     @Override protected void onStop(){
@@ -201,6 +202,7 @@ public class MainActivity extends Activity {
     }
     protected void onPause(){save();super.onPause();}
     String incoming;
+    final ArrayDeque<String> pendingTexts=new ArrayDeque<>();
     String displayProject(){if(session!=null)return tr("임시 작업","Temporary");return project().equals("기본")?tr("기본","Default"):project();}
     String role(int i){
         String r=get("role"+i,"");
@@ -262,7 +264,11 @@ public class MainActivity extends Activity {
         if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
             toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
         }
-        if(previewDialog!=null&&previewDialog.isShowing()){toast(tr("열린 미리보기를 먼저 닫으세요","Close the current preview first"));return;}
+        if(previewDialog!=null&&previewDialog.isShowing()){
+            if(pendingTexts.size()>=4){toast(tr("대기 중인 글이 4개입니다. 확인 후 다시 공유하세요","Four items pending. Review them and share again."));return;}
+            pendingTexts.addLast(raw.toString());
+            toast(tr("다음 미리보기 대기 · ","Waiting for review · ")+pendingTexts.size());return;
+        }
         incoming=raw.toString();preview();
     }
     void pasteText(){
@@ -280,19 +286,37 @@ public class MainActivity extends Activity {
     AlertDialog previewDialog;
     void preview(){
         String value=incoming;
-        if(value==null)return;
+        if(value==null||locked)return;
         String sample=value;
+        String origin=project();
+        Session original=session;
         AlertDialog.Builder b=dialog(tr("공유받은 글","Shared text")+" · "+displayProject())
             .setMessage(sample).setNegativeButton(tr("취소","Cancel"),null)
-            .setPositiveButton(tr("초안에 추가","Append"),(d,i)->changeDraft(local("draft").isEmpty()?value:local("draft")+"\n\n"+value));
-        b.setNeutralButton(tr("답변 저장 등","More"),(d,i)->{
-            String[] options={tr("AI 답변으로 저장","Save as AI reply"),tr("초안 교체","Replace draft")};
-            choose(displayProject(),options,j->{if(j==0)saveSharedReply(value);else changeDraft(value);});
-        });
+            .setPositiveButton(tr("초안에 추가","Append"),null);
+        b.setNeutralButton(tr("답변 저장 등","More"),null);
         AlertDialog dialog=b.create();
         previewDialog=dialog;
-        dialog.setOnDismissListener(d->{if(previewDialog==dialog){incoming=null;previewDialog=null;}});
+        dialog.setOnDismissListener(d->{
+            if(previewDialog!=dialog)return;
+            incoming=null;previewDialog=null;
+            if(isFinishing()||isDestroyed()||isChangingConfigurations())return;
+            if(session!=original||!project().equals(origin)){pendingTexts.clear();return;}
+            incoming=pendingTexts.pollFirst();
+            if(incoming!=null&&!locked)preview();
+        });
         display(dialog);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
+            String next=local("draft").isEmpty()?value:local("draft")+"\n\n"+value;
+            if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
+            changeDraft(next);dialog.dismiss();
+        });
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view->{
+            String[] options={tr("AI 답변으로 저장","Save as AI reply"),tr("초안 교체","Replace draft")};
+            choose(displayProject(),options,j->{
+                if(j==0)saveSharedReply(value);
+                else{changeDraft(value);dialog.dismiss();}
+            });
+        });
     }
     void myForms(){
         ArrayList<String> titles=new ArrayList<>();
@@ -818,6 +842,10 @@ public class MainActivity extends Activity {
     void display(AlertDialog d){
         if(locked)return;
         activeDialogs.add(d);
+        d.getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){}
+            public void onViewDetachedFromWindow(View v){activeDialogs.remove(d);v.removeOnAttachStateChangeListener(this);}
+        });
         if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();d.getWindow().setBackgroundDrawable(shape(bg,card));}
     void choose(String title,String[] options,Pick fun){
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
@@ -858,6 +886,7 @@ public class MainActivity extends Activity {
     java.util.function.Supplier<Comparison> captureComparison;
     static final class Retained {
         Comparison comparison;
+        ArrayDeque<String> queued;
         Intent waitingShare,waitingResult;
         int resultCode,resultKind;
         Session session;
@@ -871,6 +900,7 @@ public class MainActivity extends Activity {
         state.session=session;state.token=ownToken;
         state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
+        state.queued=new ArrayDeque<>(pendingTexts);
         state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
@@ -894,14 +924,14 @@ public class MainActivity extends Activity {
                 "Your project stays intact. Temporary drafts and replies live in memory until you end the session or the process stops. External apps and the clipboard may keep copies."))
             .setPositiveButton(tr("시작","Start"),(d,w)->{
                 ArrayList<Integer> selected=agents(true);
-                prompt=null;incoming=null;lastTarget=-1;session=new Session();session.active.addAll(selected);
+                prompt=null;incoming=null;pendingTexts.clear();lastTarget=-1;session=new Session();session.active.addAll(selected);
                 page=0;scroll=null;show();
             }).setNegativeButton(tr("취소","Cancel"),null).create());
     }
     void finishTemporary(){
         display(dialog(tr("임시 요청과 답변을 모두 지울까요?","Discard temporary work?"))
             .setPositiveButton(tr("작업 종료","End session"),(d,w)->{
-                autosave.removeCallbacks(pendingSave);prompt=null;incoming=null;lastTarget=-1;
+                autosave.removeCallbacks(pendingSave);prompt=null;incoming=null;pendingTexts.clear();lastTarget=-1;
                 session.data.clear();session.active.clear();session=null;
                 setIntent(new Intent(this,MainActivity.class));page=0;scroll=null;show();
             }).setNegativeButton(tr("취소","Cancel"),null).create());
@@ -1248,7 +1278,7 @@ public class MainActivity extends Activity {
             String old=target==null?local(k):p.getString(field,"");
             if(old.equals(text)||old.endsWith("\n\n"+text)){
                 display(dialog(title+" · "+name(id)).setMessage(tr("이미 저장된 답변입니다","Reply already saved"))
-                    .setPositiveButton(tr("닫기","Close"),null).create());return;
+                    .setPositiveButton(tr("닫기","Close"),(dlg,which)->{if(previewDialog!=null)previewDialog.dismiss();}).create());return;
             }
             android.content.DialogInterface.OnClickListener saveReply=(dlg,which)->{
                 if(session!=original||!agents(false).contains(id)||
@@ -1261,6 +1291,7 @@ public class MainActivity extends Activity {
                 if(target==null){local(k,next);original.active.add(id);}
                 else p.edit().putString(field,next).apply();
                 if(target==null||target.equals(project())){page=0;scroll=null;show();}
+                if(previewDialog!=null)previewDialog.dismiss();
                 toast(title+" · "+name(id)+tr(" 답변 저장 완료"," reply saved"));
             };
             AlertDialog.Builder replyDialog=dialog(title+" · "+name(id)).setMessage(text)
