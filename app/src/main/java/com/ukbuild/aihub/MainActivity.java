@@ -302,6 +302,9 @@ public class MainActivity extends Activity {
     String checkpointData() throws org.json.JSONException {
         org.json.JSONObject data=new org.json.JSONObject(snapshot()).put("route",local("route"));
         for(int id:agents(false))if(!local("answer"+id).isEmpty())data.put("reply"+id,local("answer"+id));
+        org.json.JSONObject additions=new org.json.JSONObject();
+        for(int id:agents(false))if(!local("extraDraft"+id).isEmpty())additions.put(String.valueOf(id),local("extraDraft"+id));
+        data.put("supplements",additions);
         String value=data.toString();
         if(value.length()>250000){toast(tr("답변을 포함해 25만 자까지 저장 가능해요","Limit is 250,000 characters"));return null;}
         return value;
@@ -892,7 +895,7 @@ public class MainActivity extends Activity {
     void pick(boolean only,Pick fun){
         ArrayList<Integer> ids=agents(only);if(ids.isEmpty()){toast(tr("AI를 먼저 선택하세요","Select an AI first"));return;}
         String[] items=new String[ids.size()];
-        for(int j=0;j<ids.size();j++)items[j]=name(ids.get(j))+"  ·  "+destination(ids.get(j));
+        for(int j=0;j<ids.size();j++)items[j]=name(ids.get(j))+"  ·  "+destination(ids.get(j))+(session==null&&local("useExtra"+ids.get(j)).equals("yes")?tr(" · 보충 포함"," · Supplement on"):"");
         choose(tr("서비스 선택","Choose a service"),items,j->fun.run(ids.get(j)));
     }
     boolean valid(String s){return Links.valid(s);}
@@ -1159,7 +1162,8 @@ public class MainActivity extends Activity {
     }
     String request(int i){
         if(session!=null)return local("draft");
-        return instruction()+tr("작업 유형: ","Task: ")+task()+tr("\n역할: ","\nRole: ")+role(i)+tr("\n협업 방식: ","\nMode: ")+mode()+"\n\n"+local("draft");
+        String addition=local("useExtra"+i).equals("yes")?local("extraDraft"+i):"";
+        return instruction()+tr("작업 유형: ","Task: ")+task()+tr("\n역할: ","\nRole: ")+role(i)+tr("\n협업 방식: ","\nMode: ")+mode()+"\n\n"+local("draft")+(addition.isEmpty()?"":tr("\n\n보충 요청: ","\n\nSupplement: ")+addition);
     }
     void work(){
         root.addView(label(tr("기존 구독 사용  ·  유료 API 호출 없음","Existing subscriptions  ·  No API calls"),14));
@@ -1287,6 +1291,8 @@ public class MainActivity extends Activity {
                 change.putBoolean(key("sel"+i),use);
                 if(use)change.putString(key("role"+i),o.getString("ai"+i));
                 if(full)change.putString(key("answer"+i),o.optString("reply"+i,""));
+                if(full&&o.has("supplements"))change.putString(key("extraDraft"+i),o.getJSONObject("supplements").optString(String.valueOf(i),""));
+                change.remove(key("useExtra"+i));
             }
             change.apply();
             lastTarget=-1;
@@ -1402,7 +1408,37 @@ public class MainActivity extends Activity {
         button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),()->display(dialog(tr("일반 텍스트 파일로 저장할까요?","Save as plain text?")).setPositiveButton(tr("저장","Save"),(d,i)->exportProject()).setNegativeButton(tr("취소","Cancel"),null).create()));
         archive("star",tr("즐겨찾기","Favorites"));archive("recent",tr("복사 기록","History"));
     }
+    void supplements(){
+        if(session!=null)return;
+        pick(false,id->{
+            String field="extraDraft"+id, enabled="useExtra"+id;
+            String value=local(field);
+            String heading=displayProject()+" · "+name(id);
+            choose(heading,new String[]{
+                tr("보충 초안 편집","Edit supplement"),
+                tr("이 AI 요청에 포함","Include for this AI"),
+                tr("요청에서 제외","Exclude from requests"),
+                tr("요청 미리보기","Preview request"),
+                tr("보충 초안 삭제","Delete supplement")
+            },option->{
+                if(option==0)edit(heading,value,true,input->{
+                    if(input.length()>5000){toast(tr("최대 5천 자입니다","Limit is 5,000 characters"));return false;}
+                    p.edit().putString(key(field),input).remove(key(enabled)).apply();return true;
+                });
+                if(option==1){
+                    if(value.isEmpty()){toast(tr("보충 초안을 먼저 작성하세요","Write a supplement first"));return;}
+                    display(dialog(heading).setMessage(tr("이 프로젝트에서 이 AI용으로 만든 요청에 아래 내용을 덧붙입니다. 외부 공유 시에도 포함됩니다.\n\n","Append to this service’s requests in this project, including external sharing.\n\n")+value)
+                        .setPositiveButton(tr("포함","Include"),(dlg,which)->{local(enabled,"yes");show();})
+                        .setNegativeButton(tr("취소","Cancel"),null).create());
+                }
+                if(option==2){local(enabled,"");show();}
+                if(option==3)display(dialog(heading).setMessage(request(id)).setPositiveButton(tr("닫기","Close"),null).create());
+                if(option==4)confirm(tr("보충 초안 삭제","Delete supplement"),()->p.edit().remove(key(field)).remove(key(enabled)).apply());
+            });
+        });
+    }
     void manage(){
+        button(tr("AI별 보충 초안","Per-service supplements")+" · "+displayProject(),this::supplements);
         button(tr("＋ 설치된 앱 추가","＋ Add installed app"),()->selectApp(-1));
         LinearLayout nativeLinks=row();
         for(int id:new int[]{4,3})cell(nativeLinks,action(name(id)+" · "+tr("앱 연결","Connect"),()->appSettings(id)));
@@ -1429,7 +1465,7 @@ public class MainActivity extends Activity {
             if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
                 if(num("quick")==i+1)number("quick",0);
                 p.edit().remove("name"+i).remove("pkg"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply();
-                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/answer"+i).remove("pr/"+pr+"/sel"+i).remove("pr/"+pr+"/role"+i).apply();
+                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/answer"+i).remove("pr/"+pr+"/sel"+i).remove("pr/"+pr+"/role"+i).remove("pr/"+pr+"/extraDraft"+i).remove("pr/"+pr+"/useExtra"+i).apply();
             }));
         }
     }
