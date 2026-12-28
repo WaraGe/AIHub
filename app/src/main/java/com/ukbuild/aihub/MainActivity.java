@@ -82,8 +82,14 @@ public class MainActivity extends Activity {
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
+        // Retained sessions survive resizing. Only the mode bit survives process death.
+        if(b!=null&&b.getBoolean("temporaryMode")&&session==null){
+            session=new Session();
+            session.restarted=true;
+            page=0;
+        }
         show();
-        if(b!=null){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
+        if(b!=null&&(session==null||!session.restarted)){ScrollView restored=scroll;restored.post(()->restored.scrollTo(0,b.getInt("scroll")));}
         if(useLock()){
             if(b!=null)exportKey=b.getString("export");
             cover();
@@ -109,7 +115,7 @@ public class MainActivity extends Activity {
         if(id>=0&&agents(false).contains(id)&&(!pkg(id).isEmpty()||valid(url(id))))open(id,null);
         else{page=0;scroll=null;show();}
     }
-    protected void onSaveInstanceState(Bundle b){save();b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
+    protected void onSaveInstanceState(Bundle b){save();b.putBoolean("temporaryMode",session!=null);if(session==null)b.putString("export",exportKey);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
     private boolean locked,foreground;
     private View shield;
     private CancellationSignal auth;
@@ -1013,6 +1019,7 @@ public class MainActivity extends Activity {
         display(dialog(title).setPositiveButton(tr("삭제","Delete"),(d,i)->{r.run();show();}).setNegativeButton(tr("취소","Cancel"),null).create());
     }
     static final class Session {
+        boolean restarted;
         final HashMap<String,String> data=new HashMap<>();
         final HashSet<Integer> active=new HashSet<>();
     }
@@ -1081,6 +1088,8 @@ public class MainActivity extends Activity {
     }
     void temporaryWork(){
         button(tr("임시 작업 종료","End temporary session"),this::finishTemporary);
+        if(session.restarted)root.addView(label(tr("이전 임시 작업이 종료되어 새 임시 작업을 열었습니다. 이전 내용은 복구되지 않습니다. 사용할 AI를 다시 선택하세요.",
+            "The previous temporary session ended. Its contents were discarded. Choose services for this new temporary session."),15));
         root.addView(label(tr("메모리에서만 유지 · 화면 캡처 차단 · 프로젝트 지침 제외","Memory only · Capture blocked · No project instructions"),14));
         prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         prompt.setHint(tr("임시 요청 입력","Temporary prompt"));prompt.setMinLines(4);prompt.setMaxLines(12);
