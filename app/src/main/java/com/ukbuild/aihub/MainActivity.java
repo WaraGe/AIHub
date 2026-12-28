@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
         quick(intent);
         boolean selection=Intent.ACTION_PROCESS_TEXT.equals(intent.getAction());
         if(!selection&&!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        setIntent(new Intent(this,MainActivity.class));
         String type=intent.getType();
         if(!"text/plain".equals(type)&&!"text/html".equals(type))return;
         try{
@@ -141,6 +142,7 @@ public class MainActivity extends Activity {
         if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
             toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
         }
+        if(incoming!=null){toast(tr("열린 미리보기를 먼저 닫으세요","Close the current preview first"));return;}
         incoming=raw.toString();preview();
     }
     void pasteText(){
@@ -615,7 +617,13 @@ public class MainActivity extends Activity {
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
     void edit(String title,String old,boolean multi,Input fun){
-        EditText e=new EditText(this);e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
+        EditText e=new EditText(this);
+        if(session!=null){
+            e.setSaveEnabled(false);
+            e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            e.setImeOptions(e.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        }
+        e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
         e.setPadding(dp(24),dp(16),dp(24),dp(16));
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
         display(d);d.getButton(-1).setOnClickListener(v->{
@@ -689,6 +697,9 @@ public class MainActivity extends Activity {
                 }).setNegativeButton(tr("취소","Cancel"),null).create());
         }));
         cell(line,action(tr("붙여넣기","Paste text"),this::pasteText));
+        if(session.data.containsKey("undo"))button(tr("임시 초안 실행 취소","Undo temporary draft change"),()->{
+            local("draft",session.data.remove("undo"));show();
+        });
         review();
     }
     void show(){
@@ -964,10 +975,18 @@ public class MainActivity extends Activity {
         choose(tr("답변을 준 AI 선택","Choose reply source"),labels,j->{
             int id=ids.get(j);
             String k="answer"+id;
-            display(dialog(displayProject()+" · "+name(id)).setMessage(text)
+            AlertDialog.Builder replyDialog=dialog(displayProject()+" · "+name(id)).setMessage(text)
                 .setPositiveButton(local(k).isEmpty()?tr("답변 저장","Save reply"):tr("기존 답변 교체","Replace reply"),(d,w)->{
-                    local(k,text);page=0;scroll=null;show();toast(tr("답변을 저장했습니다","Reply saved"));
-                }).setNegativeButton(tr("취소","Cancel"),null).create());
+                    local(k,text);
+                    if(session!=null)session.active.add(id);
+                    page=0;scroll=null;show();toast(tr("답변을 저장했습니다","Reply saved"));
+                }).setNegativeButton(tr("취소","Cancel"),null);
+            if(!local(k).isEmpty())replyDialog.setNeutralButton(tr("답변에 이어 붙이기","Append reply"),(dlg,which)->{
+                String joined=local(k)+"\n\n"+text;
+                if(joined.length()>50000){toast(tr("합친 답변은 5만 자까지 가능합니다","Combined reply exceeds 50,000 characters"));return;}
+                local(k,joined);page=0;scroll=null;show();
+            });
+            display(replyDialog.create());
         });
     }
     void open(int i,String request){
@@ -1421,7 +1440,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.3.3",19));
+        root.addView(label("AIHub  ·  0.3.4",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1459,7 +1478,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.3","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.4","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
