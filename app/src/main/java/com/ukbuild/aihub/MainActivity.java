@@ -471,7 +471,8 @@ public class MainActivity extends Activity {
         if(value.length()>250000){toast(tr("답변을 포함해 25만 자까지 저장 가능해요","Limit is 250,000 characters"));return null;}
         return value;
     }
-    private void compareDraft(String saved){
+    private void compareDraft(String saved,AlertDialog checkpoint){
+        String origin=project();
         String current=local("draft");
         List<String> rows=ReplyDiff.changes(saved,current);
         android.text.SpannableStringBuilder out=new android.text.SpannableStringBuilder();
@@ -489,8 +490,39 @@ public class MainActivity extends Activity {
                 out.setSpan(new android.text.style.BackgroundColorSpan(color),start,out.length()-1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
-        display(dialog(tr("요청 변경 내용","Prompt changes")).setMessage(out)
-            .setPositiveButton(tr("닫기","Close"),null).create());
+        AlertDialog.Builder changes=dialog(tr("요청 변경 내용","Prompt changes")).setMessage(out)
+            .setPositiveButton(tr("닫기","Close"),null);
+        ArrayList<String> removed=new ArrayList<>();
+        if(rows!=null)for(String row:rows)
+            if(row.startsWith("- ")&&!row.substring(2).trim().isEmpty())removed.add(row.substring(2));
+        if(!removed.isEmpty())changes.setNeutralButton(tr("삭제된 줄 선택","Select removed lines"),
+            (d,w)->selectRemoved(removed,origin,current,checkpoint));
+        display(changes.create());
+    }
+    private void selectRemoved(List<String> lines,String origin,String current,AlertDialog checkpoint){
+        boolean[] selected=new boolean[lines.size()];
+        String[] labels=new String[lines.size()];
+        for(int i=0;i<labels.length;i++)labels[i]=(i+1)+" · "+lines.get(i);
+        AlertDialog selector=dialog(tr("현재 초안 끝에 추가","Append to current draft"))
+            .setMultiChoiceItems(labels,selected,(d,i,on)->selected[i]=on)
+            .setNegativeButton(tr("취소","Cancel"),null)
+            .setPositiveButton(tr("선택한 줄 추가","Append selected"),null).create();
+        display(selector);
+        selector.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(locked||session!=null||!origin.equals(project())||!current.equals(local("draft"))||!checkpoint.isShowing()){
+                selector.dismiss();checkpoint.dismiss();
+                toast(tr("작업이 변경되었습니다. 다시 비교하세요","Draft changed. Compare again."));return;
+            }
+            StringBuilder restored=new StringBuilder();
+            for(int i=0;i<selected.length;i++)if(selected[i]){
+                if(restored.length()>0)restored.append('\n');
+                restored.append(lines.get(i));
+            }
+            if(restored.length()==0){toast(tr("추가할 줄을 선택하세요","Select a line"));return;}
+            String next=current+(current.isEmpty()||current.endsWith("\n")?"":"\n")+restored;
+            if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
+            selector.dismiss();checkpoint.dismiss();changeDraft(next);
+        });
     }
     void checkpoints(){
         ArrayList<String> entries=new ArrayList<>(),titles=new ArrayList<>();
@@ -517,10 +549,10 @@ public class MainActivity extends Activity {
                 String saved=data.getString("text");
                 ScrollView preview=new ScrollView(this);
                 LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-                panel.addView(action(tr("현재 초안과 비교","Compare with current draft"),()->compareDraft(saved)));
+
                 panel.addView(label(view.toString(),16));
                 preview.addView(panel);
-                display(dialog(titles.get(i)).setView(preview)
+                AlertDialog checkpoint=dialog(titles.get(i)).setView(preview)
                     .setPositiveButton(tr("복원","Restore"),(a,b)->display(dialog(tr("현재 초안, AI 구성과 답변을 교체할까요?","Replace draft, AI selection and replies?"))
                         .setMessage(tr("저장 후 복원은 현재 작업을 복원 지점에 남깁니다. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 AI 협업 순서도 저장됩니다.","Save first keeps the current session and AI order. Only the latest ten checkpoints are kept."))
                         .setNeutralButton(tr("저장 후 복원","Save first"),(c,w)->{
@@ -536,7 +568,9 @@ public class MainActivity extends Activity {
                             restore(e,true);
                         }).setNegativeButton(tr("취소","Cancel"),null).create()))
                     .setNeutralButton(tr("삭제","Delete"),(a,b)->confirm(tr("복원 지점 삭제","Delete checkpoint"),()->{entries.remove(i-1);savePoints(entries);}))
-                    .setNegativeButton(tr("닫기","Close"),null).create());
+                    .setNegativeButton(tr("닫기","Close"),null).create();
+                panel.addView(action(tr("현재 초안과 비교","Compare with current draft"),()->compareDraft(saved,checkpoint)),0);
+                display(checkpoint);
             }catch(org.json.JSONException ex){toast(tr("복원 지점을 읽지 못했습니다","Cannot open checkpoint"));}
         });
     }
