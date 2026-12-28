@@ -918,7 +918,7 @@ public class MainActivity extends Activity {
     }
     GradientDrawable shape(int color,int stroke){
         GradientDrawable d=new GradientDrawable();
-        d.setColor(color);d.setCornerRadius(dp(22));
+        d.setColor(color);d.setCornerRadius(dp(16));
         if(color==card || color==bg || stroke==accent || color==accent){
             d.setOrientation(GradientDrawable.Orientation.TL_BR);
             int gleam=dark?0xff444554:0xffffffff;
@@ -938,20 +938,31 @@ public class MainActivity extends Activity {
     }
     TextView label(String s,int size){
         TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(fg);t.setText(s);
-        t.setPadding(dp(14),dp(12),dp(14),dp(12));
+        t.setPadding(dp(16),dp(8),dp(16),dp(8));
+        if(size<=14)t.setTextColor(dark?0xffbcc1d0:0xff535b70);
+        t.setLineSpacing(0,1.08f);
         t.setTypeface(new Typeface[]{Typeface.DEFAULT,Typeface.SERIF,Typeface.MONOSPACE}[num("font")],size>=20?1:0);
         return t;
     }
     LinearLayout row(){LinearLayout l=new LinearLayout(this);root.addView(l);return l;}
     void cell(LinearLayout l,View v){
         LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(0,-2,1);
-        a.setMargins(dp(3),dp(4),dp(3),dp(4));l.addView(v,a);
+        if(l instanceof LiquidTabs)a.setMargins(dp(2),0,dp(2),0);
+        else {a.setMargins(0,dp(4),0,dp(4));a.setMarginStart(l.getChildCount()==0?0:dp(8));}
+        l.addView(v,a);
     }
     TextView action(String title,Runnable call){
-        TextView t=label(title,15);t.setMinHeight(dp(50));t.setGravity(Gravity.CENTER);
+        TextView t=label(title,15);t.setMinHeight(dp(48));t.setPadding(dp(8),dp(8),dp(8),dp(8));t.setGravity(Gravity.CENTER);
         t.setBackground(water(shape(card,0)));t.setOnClickListener(v->{save();call.run();});return t;
     }
-    void button(String title,Runnable call){cell(row(),action(title,call));}
+    void button(String title,Runnable call){
+        TextView item=action(title,call);
+        if(page==3 || page==2){
+            item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            item.setPaddingRelative(dp(16),dp(8),dp(16),dp(8));
+        }
+        cell(row(),item);
+    }
     interface Pick {void run(int i);}
     interface Input {boolean run(String s);}
     AlertDialog.Builder dialog(String title){
@@ -964,7 +975,7 @@ public class MainActivity extends Activity {
             public void onViewAttachedToWindow(View v){}
             public void onViewDetachedFromWindow(View v){activeDialogs.remove(d);v.removeOnAttachStateChangeListener(this);}
         });
-        if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();GradientDrawable panel=shape(bg,card);panel.setCornerRadius(dp(30));d.getWindow().setBackgroundDrawable(panel);d.getWindow().setDimAmount(.42f);
+        if(secure())d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);d.show();GradientDrawable panel=shape(bg,card);panel.setCornerRadius(dp(24));d.getWindow().setBackgroundDrawable(panel);d.getWindow().setDimAmount(.42f);
         ListView menu=d.getListView();
         if(menu!=null){
             menu.setDivider(null);
@@ -974,7 +985,7 @@ public class MainActivity extends Activity {
         for(int button:new int[]{-1,-2,-3}){
             Button item=d.getButton(button);
             if(item!=null && item.getVisibility()==View.VISIBLE){
-                item.setTextColor(accent);
+                item.setTextColor(button==-1?accent:fg);item.setMinHeight(dp(48));
                 item.setBackground(water(shape(card,0)));
                 item.setPadding(dp(12),dp(6),dp(12),dp(6));
             }
@@ -1078,7 +1089,7 @@ public class MainActivity extends Activity {
         prompt.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         prompt.setImeOptions(prompt.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});
-        root.addView(prompt);watchDraft(prompt);
+        LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         button(tr("요청 복사하고 AI 열기","Copy and open AI"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
             pick(true,i->open(i,request(i)));
@@ -1120,20 +1131,23 @@ public class MainActivity extends Activity {
             frame.post(()->{if(frame.isAttachedToWindow())frame.requestApplyInsets();});
         }
         scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);
-        root.setPadding(dp(14),dp(16),dp(14),dp(118));scroll.addView(root);
+        root.setPadding(dp(16),dp(16),dp(16),dp(112));scroll.addView(root);
         frame.addView(scroll);
         if(session!=null){
-            root.addView(label(tr("임시 작업","Temporary workspace"),28));
+            root.addView(heading(tr("임시 작업","Temporary workspace"),28));
             temporaryWork();setContentView(frame);ScrollView tmp=scroll;tmp.post(()->tmp.scrollTo(0,y));return;
         }
         LinearLayout nav=new LiquidTabs();glass(frame,nav,scroll);
         for(int i=0;i<tabs.length;i++){
             int id=i;TextView t=action(tabs[i],()->{previousTab=dragOrigin>=0?dragOrigin:page;dragOrigin=-1;page=id;scroll=null;show();});
-            t.setTextSize(14);t.setPadding(0,dp(10),0,dp(10));
+            t.setTextSize(12);t.setPadding(0,0,0,0);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setCompoundDrawables(null,tabIcon(i,i==page?accent:fg),null,null);
+            t.setCompoundDrawablePadding(dp(2));
+            if(i!=page)t.setTextColor(fg);
             t.setSelected(i==page);t.setBackground(water(shape(0,0)));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
             cell(nav,t);
         }
-        root.addView(label(page==0?"AIHub":tabs[page],31));
+        root.addView(heading(page==0?"AIHub":tabs[page],31));
         if(page==0)work();else if(page==1)manage();else if(page==2)projects();else settings();
         setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
     }
@@ -1141,6 +1155,33 @@ public class MainActivity extends Activity {
         Insets bars=insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
         Insets ime=insets.getInsets(WindowInsets.Type.ime());
         view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+    }
+    android.graphics.drawable.Drawable tabIcon(int index,int ink){
+        int size=dp(22);
+        Bitmap icon=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(icon);c.scale(size/24f,size/24f);
+        Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);pen.setColor(ink);pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeWidth(1.8f);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);
+        if(index==0){
+            c.drawRoundRect(3,3,21,19,5,5,pen);
+            c.drawLine(8,9,16,9,pen);c.drawLine(8,13,13,13,pen);
+        }else if(index==1){
+            for(int x:new int[]{3,14})for(int y:new int[]{3,14})c.drawRoundRect(x,y,x+7,y+7,2,2,pen);
+        }else if(index==2){
+            c.drawRoundRect(2,4,22,9,2,2,pen);c.drawRoundRect(4,9,20,21,2,2,pen);c.drawLine(10,13,14,13,pen);
+        }else{
+            for(int y:new int[]{5,12,19}){
+                int x=y==12?16:8;
+                c.drawLine(3,y,x-2,y,pen);c.drawLine(x+2,y,21,y,pen);c.drawCircle(x,y,2,pen);
+            }
+        }
+        android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),icon);
+        d.setBounds(0,0,size,size);return d;
+    }
+    TextView heading(String text,int size){
+        TextView t=label(text,size);
+        t.setPadding(0,dp(size>=28?8:20),0,dp(4));
+        t.setLetterSpacing(-.02f);return t;
     }
     float previousTab=-1,dragOrigin=-1;
     final class LiquidTabs extends LinearLayout {
@@ -1212,7 +1253,7 @@ public class MainActivity extends Activity {
         FrameLayout bar=new FrameLayout(this);
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,dp(66),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         lp.setMargins(dp(16),0,dp(16),dp(14));
-        GradientDrawable base=shape(bg,0);base.setCornerRadius(dp(33));bar.setBackground(base);bar.setClipToOutline(true);bar.setElevation(dp(8));
+        GradientDrawable base=shape(bg,0);base.setCornerRadius(dp(33));bar.setBackground(base);bar.setClipToOutline(true);bar.setElevation(dp(6));
         frame.addView(bar,lp);
         ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.FIT_XY);
         bar.addView(backdrop);
@@ -1613,11 +1654,11 @@ public class MainActivity extends Activity {
         if(split){
             root=new LinearLayout(this);root.setOrientation(1);
             cell(pair,root);
-            root.addView(label(tr("공통 작업 공간","Workspace"),22));
+            root.addView(heading(tr("공통 작업 공간","Workspace"),22));
         }
         prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(split?8:4);prompt.setMaxLines(16);
-        prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));root.addView(prompt);watchDraft(prompt);
+        prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         TextView send=action(tr("요청 복사하고 AI 열기   ↗","Copy and open AI   ↗"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
             pick(true,i->open(i,request(i)));
@@ -1707,7 +1748,7 @@ public class MainActivity extends Activity {
         }catch(org.json.JSONException e){toast(tr("저장한 요청을 읽을 수 없어요","Unable to load prompt"));}
     }
     void archive(String group,String title){
-        root.addView(label(title,20));
+        root.addView(heading(title,20));
         String k=key(group);
         int n=0;
         for(int i=0;i<20;i++){
@@ -1726,7 +1767,7 @@ public class MainActivity extends Activity {
         int available=0;
         for(int id:agents(false))if(!local("answer"+id).isEmpty())available++;
         if(available>=2)button(tr("답변 나란히 보기","Side by side"),this::compareReplies);
-        root.addView(label(tr("답변 비교","Compare replies"),21));
+        root.addView(heading(tr("답변 비교","Compare replies"),21));
         if(session==null)root.addView(label(tr("답변을 직접 붙여넣으세요. 프로젝트별로 이 기기에 보관됩니다.","Paste replies here. Saved locally per project."),14));
         for(int i:agents(false)){
             String k="answer"+i,answer=local(k);
@@ -1864,7 +1905,7 @@ public class MainActivity extends Activity {
             put("tasks",s);if(!Arrays.asList(a).contains(task()))put("task",a[0]);return true;
         }));
         for(int i:agents(false)){
-            root.addView(label(name(i),20));
+            root.addView(heading(name(i),20));
             button(tr("역할   ·   ","Role   ·   ")+role(i),()->edit(tr("AI 역할","AI role"),role(i),false,s->{put("role"+i,s);return true;}));
             button(tr("연결 방식","Connection")+" · "+destination(i),()->appSettings(i));
             button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;updateDestination(i,"",s);return true;}));
@@ -2093,21 +2134,25 @@ public class MainActivity extends Activity {
         catch(android.content.pm.PackageManager.NameNotFoundException unavailable){return "?";}
     }
     void settings(){
-        root.addView(label("AIHub  ·  "+installedVersion(),19));
+        root.addView(heading("AIHub  ·  "+installedVersion(),19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
+        button("GitHub Releases",this::releasePage);
+        root.addView(heading(tr("개인정보 보호","Privacy"),20));
         privacyMenu();
         button(tr("앱 잠금","App lock")+" · "+(useLock()?"ON":"OFF"),this::lockSettings);
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
+        root.addView(heading(tr("창 동작","Window behavior"),20));
         button(tr("분할 화면으로 열기","Request split screen")+" · "+(num("adjacent")==1?"ON":"OFF"),()->{
             number("adjacent",1-num("adjacent"));
             if(num("adjacent")==1)toast(tr("기기와 대상 앱에 따라 일반 창으로 열릴 수 있어요","Window placement depends on your device and target app"));
             show();
         });
-        button("GitHub Releases",this::releasePage);
+        root.addView(heading(tr("백업 및 복원","Back up and restore"),20));
         root.addView(label(tr("백업 대상 · 테마, 언어, 글꼴, 작업 유형","Backup includes theme, language, font and tasks"),13));
         LinearLayout tools=row();
         cell(tools,action(tr("설정 백업","Back up"),()->backup(true)));
         cell(tools,action(tr("설정 복원","Restore"),()->backup(false)));
+        root.addView(heading(tr("화면 및 언어","Display and language"),20));
         button(tr("효과 줄이기","Reduce effects")+"   ·   "+(num("reduce")==1?"ON":"OFF"),()->{number("reduce",1-num("reduce"));show();});
         String[] languages={"System","한국어","English"};
         button("언어 / Language   ·   "+languages[num("language")],()->choose("Language",languages,i->{number("language",i);strings();show();}));
@@ -2124,7 +2169,7 @@ public class MainActivity extends Activity {
         });
 
         button(tr("화면 모드   ·   ","Theme   ·   ")+themes[num("theme")],()->choose(tr("화면 모드","Theme"),themes,i->{number("theme",i);show();}));
-        root.addView(label(tr("앱 아이콘","App icon"),21));
+        root.addView(heading(tr("앱 아이콘","App icon"),21));
         LinearLayout l=null;
         for(int i=0;i<6;i++){
             if(i%2==0)l=row();
