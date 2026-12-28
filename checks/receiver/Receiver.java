@@ -8,7 +8,8 @@ public class Receiver extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         Button button=new Button(this);
-        String message=getIntent().getStringExtra(Intent.EXTRA_TEXT);
+        boolean multi=Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction());
+        String message=multi?null:getIntent().getStringExtra(Intent.EXTRA_TEXT);
         button.setText(message==null?"Launch OK":message.contains("AIHubTest42")?"Request arrived":"Wrong content");
         button.setAllCaps(false);
         button.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -21,7 +22,20 @@ public class Receiver extends Activity {
             });
         }
         String mime=getIntent().getType();
-        if("image/png".equals(mime)||"application/pdf".equals(mime)){
+        if(multi){
+            java.util.ArrayList<android.net.Uri> files=getIntent().getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            java.util.ArrayList<CharSequence> captions=getIntent().getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);
+            boolean ok=files!=null&&files.size()==2&&!files.get(0).equals(files.get(1))&&captions!=null&&captions.size()==2
+                &&captions.get(0).toString().contains("OtherDraft25")&&captions.get(1).length()==0
+                &&(getIntent().getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0;
+            if(ok)for(android.net.Uri u:files){
+                try(java.io.InputStream stream=getContentResolver().openInputStream(u)){
+                    if(stream.read()!=137)ok=false;
+                }catch(Exception error){ok=false;}
+            }
+            button.setText(ok?"Two images received":"Failed multi share");
+            button.setOnClickListener(v->finish());
+        }else if("image/png".equals(mime)||"application/pdf".equals(mime)){
             android.net.Uri file=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
             boolean valid=false;
             try(java.io.InputStream stream=getContentResolver().openInputStream(file)){

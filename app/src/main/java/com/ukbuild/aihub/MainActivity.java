@@ -1416,7 +1416,7 @@ public class MainActivity extends Activity {
                     shareChooser(out);
                 }).setNeutralButton(tr("파일 함께 선택","Attach file"),(dlg,buttonId)->{
                     pendingShare=text;attachmentProject=project();
-                    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),73);}
+                    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),73);}
                     catch(RuntimeException e){pendingShare=null;attachmentProject=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
                 }).setNegativeButton(tr("취소","Cancel"),null).create());
             });
@@ -1778,17 +1778,42 @@ public class MainActivity extends Activity {
             String text=pendingShare;pendingShare=null;
             String owner=attachmentProject;attachmentProject=null;
             if(result!=RESULT_OK)return;
-            Uri file=data==null?null:data.getData();
-            if(session!=null||!project().equals(owner)||text==null||file==null||!"content".equals(file.getScheme())||file.getAuthority()==null){
+            if(session!=null||!project().equals(owner)||text==null||data==null){
                 toast(tr("파일을 다시 선택하세요","Select the file again"));return;
             }
             try{
-                String type=getContentResolver().getType(file);
-                Intent send=new Intent(Intent.ACTION_SEND).setType(type==null?"application/octet-stream":type)
-                    .putExtra(Intent.EXTRA_TEXT,text).putExtra(Intent.EXTRA_STREAM,file)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                send.setClipData(ClipData.newRawUri("File",file));
-                display(dialog(tr("파일 1개와 요청 공유","Share one file and request")+" · "+displayProject())
+                ClipData selection=data.getClipData();
+                int count=selection==null?1:selection.getItemCount();
+                if(count<1||count>8){toast(tr("파일은 1~8개까지 선택하세요","Select 1 to 8 files"));return;}
+                ArrayList<Uri> files=new ArrayList<>();
+                String mime=null;
+                for(int n=0;n<count;n++){
+                    Uri file=selection==null?data.getData():selection.getItemAt(n).getUri();
+                    if(file==null||!"content".equals(file.getScheme())||file.getAuthority()==null||files.contains(file)){
+                        toast(tr("파일을 다시 선택하세요","Select the files again"));return;
+                    }
+                    String type=getContentResolver().getType(file);
+                    if(type==null)type="application/octet-stream";
+                    if(mime==null)mime=type;
+                    else if(!mime.equals(type)){
+                        if(mime.startsWith("image/")&&type.startsWith("image/"))mime="image/*";
+                        else{toast(tr("서로 다른 파일 형식은 나눠 공유하세요","Share different file types separately"));return;}
+                    }
+                    files.add(file);
+                }
+                boolean multiple=files.size()>1;
+                Intent send=new Intent(multiple?Intent.ACTION_SEND_MULTIPLE:Intent.ACTION_SEND)
+                    .setType(mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if(multiple){
+                    send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,files);
+                    ArrayList<CharSequence> captions=new ArrayList<>();
+                    for(int n=0;n<files.size();n++)captions.add(n==0?text:"");
+                    send.putCharSequenceArrayListExtra(Intent.EXTRA_TEXT,captions);
+                }else send.putExtra(Intent.EXTRA_TEXT,text).putExtra(Intent.EXTRA_STREAM,files.get(0));
+                ClipData streams=new ClipData("Attachments",new String[]{mime},new ClipData.Item(files.get(0)));
+                for(int n=1;n<files.size();n++)streams.addItem(new ClipData.Item(files.get(n)));
+                send.setClipData(streams);
+                display(dialog(tr("파일 "+count+"개와 요청 공유","Share request and "+count+" file(s)")+" · "+displayProject())
                     .setMessage(send.getType()+"\n\n"+tr("선택할 앱에 파일 읽기 권한을 줍니다. 일부 앱은 글이나 파일만 받을 수 있어요.","The chosen app can read the file. Some apps accept only text or the file.")+"\n\n"+text)
                     .setNeutralButton(tr("요청 복사 후 공유","Copy then share"),(dlg,n)->{
                         if(session!=null||!owner.equals(project()))return;
