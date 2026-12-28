@@ -282,6 +282,13 @@ public class MainActivity extends Activity {
                     .setNegativeButton(tr("닫기","Close"),null).create()));
         });
     }
+    String checkpointData() throws org.json.JSONException {
+        org.json.JSONObject data=new org.json.JSONObject(snapshot()).put("route",local("route"));
+        for(int id:agents(false))if(!local("answer"+id).isEmpty())data.put("reply"+id,local("answer"+id));
+        String value=data.toString();
+        if(value.length()>250000){toast(tr("답변을 포함해 25만 자까지 저장 가능해요","Limit is 250,000 characters"));return null;}
+        return value;
+    }
     void checkpoints(){
         ArrayList<String> entries=new ArrayList<>(),titles=new ArrayList<>();
         for(int n=0;n<10;n++){
@@ -293,9 +300,8 @@ public class MainActivity extends Activity {
             if(i==0){
                 edit(tr("복원 지점 이름","Checkpoint name"),java.text.DateFormat.getDateTimeInstance().format(new Date()),false,s->{
                     try{
-                        org.json.JSONObject data=new org.json.JSONObject(snapshot());
-                        for(int id:agents(false))if(!local("answer"+id).isEmpty())data.put("reply"+id,local("answer"+id));
-                        if(data.toString().length()>250000){toast(tr("답변을 포함해 25만 자까지 저장 가능해요","Limit is 250,000 characters"));return false;}
+                        String data=checkpointData();
+                        if(data==null)return false;
                         entries.add(0,s+"\n"+data.toString());savePoints(entries);toast(tr("저장했습니다","Saved"));return true;
                     }catch(org.json.JSONException ex){return false;}
                 });return;
@@ -307,10 +313,18 @@ public class MainActivity extends Activity {
                 for(int id:agents(false))if(data.has("reply"+id))view.append("\n\n").append(name(id)).append("\n").append(data.optString("reply"+id));
                 display(dialog(titles.get(i)).setMessage(view.toString())
                     .setPositiveButton(tr("복원","Restore"),(a,b)->display(dialog(tr("현재 초안, AI 구성과 답변을 교체할까요?","Replace draft, AI selection and replies?"))
-                        .setMessage(tr("현재 답변을 유지하려면 먼저 별도 지점으로 저장하세요.","Save a separate checkpoint to keep the current replies."))
+                        .setMessage(tr("저장 후 복원은 현재 작업을 복원 지점에 남깁니다. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 AI 협업 순서도 저장됩니다.","Save first keeps the current session and AI order. Only the latest ten checkpoints are kept."))
+                        .setNeutralButton(tr("저장 후 복원","Save first"),(c,w)->{
+                            try{
+                                String backup=checkpointData();
+                                if(backup==null)return;
+                                entries.add(0,tr("교체 전 · ","Before restore · ")+java.text.DateFormat.getDateTimeInstance().format(new Date())+"\n"+backup);
+                                savePoints(entries);
+                                restore(e,true);
+                            }catch(org.json.JSONException ex){toast(tr("저장 실패 · 복원 중단","Save failed. Restore cancelled."));}
+                        })
                         .setPositiveButton(tr("교체","Replace"),(c,w)->{
-                            for(int id:agents(false))local("answer"+id,data.optString("reply"+id,""));
-                            restore(e);
+                            restore(e,true);
                         }).setNegativeButton(tr("취소","Cancel"),null).create()))
                     .setNeutralButton(tr("삭제","Delete"),(a,b)->confirm(tr("복원 지점 삭제","Delete checkpoint"),()->{entries.remove(i-1);savePoints(entries);}))
                     .setNegativeButton(tr("닫기","Close"),null).create());
@@ -1036,14 +1050,22 @@ public class MainActivity extends Activity {
         for(int i=19;i>0;i--)batch.putString(k+i,get(k+(i-1),""));
         batch.putString(k+0,title+"\n"+snapshot()).apply();
     }
-    void restore(String entry){
+    void restore(String entry){restore(entry,false);}
+    void restore(String entry,boolean full){
         try{
             org.json.JSONObject o=new org.json.JSONObject(entry.substring(entry.indexOf('\n')+1));
-            local("undo",local("draft"));local("draft",o.getString("text"));put("mode",o.getString("mode"));put("task",o.getString("task"));
+            SharedPreferences.Editor change=p.edit().putString(key("undo"),local("draft"))
+                .putString(key("draft"),o.getString("text")).putString(key("mode"),o.getString("mode"))
+                .putString(key("task"),o.getString("task"));
+            if(full&&o.has("route"))change.putString(key("route"),o.getString("route"));
             for(int i:agents(false)){
-                boolean use=o.has("ai"+i);p.edit().putBoolean(key("sel"+i),use).apply();
-                if(use)put("role"+i,o.getString("ai"+i));
+                boolean use=o.has("ai"+i);
+                change.putBoolean(key("sel"+i),use);
+                if(use)change.putString(key("role"+i),o.getString("ai"+i));
+                if(full)change.putString(key("answer"+i),o.optString("reply"+i,""));
             }
+            change.apply();
+            lastTarget=-1;
             page=0;scroll=null;show();
         }catch(org.json.JSONException e){toast(tr("저장한 요청을 읽을 수 없어요","Unable to load prompt"));}
     }
@@ -1287,7 +1309,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.2.9",19));
+        root.addView(label("AIHub  ·  0.3.0",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1325,7 +1347,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.2.9","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.0","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
