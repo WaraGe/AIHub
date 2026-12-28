@@ -987,7 +987,7 @@ public class MainActivity extends Activity {
             if(launcher(id)==null){toast(tr("앱을 실행할 수 없습니다","App unavailable"));return;}
             display(dialog(found.get(id)).setMessage(id+"\n\n"+(accepts(id)?tr("텍스트 공유 또는 복사 후 열기","Share text or copy and open"):tr("복사 후 열기만 지원","Copy and open only")))
                 .setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("연결","Connect"),(d,j)->{
-                    if(index>=0){put("pkg"+index,id);show();return;}
+                    if(index>=0){updateDestination(index,id,url(index));show();return;}
                     if(agents(false).size()>=40){toast(tr("최대 40개입니다","Maximum 40 services"));return;}
                     edit(tr("서비스 이름","Service name"),found.get(id),false,s->{
                         if(s.length()>35||s.matches(".*[\\p{Cntrl}\\p{Cf}].*"))return false;
@@ -1016,6 +1016,24 @@ public class MainActivity extends Activity {
         }else builder.setPositiveButton(tr("앱 선택","Choose app"),(d,n)->selectApp(i));
         display(builder.create());
     }
+    void updateDestination(int i,String nextPackage,String nextUrl){
+        String before=pkg(i).isEmpty()?"url:"+url(i):"app:"+pkg(i);
+        String after=nextPackage.isEmpty()?"url:"+nextUrl:"app:"+nextPackage;
+        SharedPreferences.Editor changes=p.edit().putString("pkg"+i,nextPackage);
+        if(i<links.length&&nextUrl.equals(links[i]))changes.remove("url"+i);
+        else changes.putString("url"+i,nextUrl);
+        boolean reset=false;
+        if(!before.equals(after)){
+            for(String pr:get("projects","기본").split("\n")){
+                String field=ProjectKeys.prefix(pr)+"useExtra"+i;
+                reset|="yes".equals(p.getString(field,""));
+                changes.remove(field);
+            }
+            if(lastTarget==i)lastTarget=-1;
+        }
+        changes.apply();
+        if(reset)toast(tr("연결이 바뀌어 보충 초안 포함을 해제했어요","Destination changed. Supplements are now excluded."));
+    }
     void appSettings(int i){
         if(session!=null){toast(tr("일반 작업에서 연결을 설정하세요","Configure outside temporary mode"));return;}
         ArrayList<String> choices=new ArrayList<>();
@@ -1027,7 +1045,7 @@ public class MainActivity extends Activity {
         choices.add(tr("설치된 앱 선택","Select installed app"));calls.add(()->selectApp(i));
         if(!defaultPkg(i).isEmpty()){
             choices.add(tr("공식 앱으로 연결","Use official app")+" · "+defaultPkg(i));
-            calls.add(()->{put("pkg"+i,defaultPkg(i));show();});
+            calls.add(()->{updateDestination(i,defaultPkg(i),url(i));show();});
             choices.add("Google Play");
             calls.add(()->{
                 try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id="+defaultPkg(i))));}
@@ -1036,7 +1054,7 @@ public class MainActivity extends Activity {
         }
         if(!pkg(i).isEmpty()){
             choices.add(valid(url(i))?tr("웹 주소 사용","Use website"):tr("앱 연결 해제","Disconnect"));
-            calls.add(()->{put("pkg"+i,"");show();});
+            calls.add(()->{updateDestination(i,"",url(i));show();});
         }
         choose(name(i)+" · "+destination(i),choices.toArray(new String[0]),j->calls.get(j).run());
     }
@@ -1460,8 +1478,8 @@ public class MainActivity extends Activity {
             root.addView(label(name(i),20));
             button(tr("역할   ·   ","Role   ·   ")+role(i),()->edit(tr("AI 역할","AI role"),role(i),false,s->{put("role"+i,s);return true;}));
             button(tr("연결 방식","Connection")+" · "+destination(i),()->appSettings(i));
-            button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;put("url"+i,s);put("pkg"+i,"");return true;}));
-            if(!url(i).equals(i<6?links[i]:"")&&i<6)button(tr("기본 주소 복원","Restore default"),()->{p.edit().remove("url"+i).apply();show();});
+            button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;updateDestination(i,"",s);return true;}));
+            if(!url(i).equals(i<6?links[i]:"")&&i<6)button(tr("기본 주소 복원","Restore default"),()->{updateDestination(i,pkg(i),links[i]);show();});
             if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
                 if(num("quick")==i+1)number("quick",0);
                 p.edit().remove("name"+i).remove("pkg"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply();
@@ -1501,7 +1519,7 @@ public class MainActivity extends Activity {
                         hash=item.getString("digest").substring(7);
                 }
                 String digest=hash;
-                String current=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+                String current=installedVersion();
                 boolean newer=Version.compare(remote,current)>0;
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
@@ -1652,8 +1670,12 @@ public class MainActivity extends Activity {
             }
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
+    String installedVersion(){
+        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(android.content.pm.PackageManager.NameNotFoundException unavailable){return "?";}
+    }
     void settings(){
-        root.addView(label("AIHub  ·  0.3.6",19));
+        root.addView(label("AIHub  ·  "+installedVersion(),19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1691,7 +1713,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.6","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.","Your launcher may refresh after switching icons.")+"\nAIHub  ·  "+installedVersion(),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
