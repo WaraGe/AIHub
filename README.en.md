@@ -26,9 +26,13 @@ AIHub organizes prompts and replies on Android. Assign each service a role and s
 1. Save an **AI workflow** per project. Repeat the same request or pass earlier replies to another service. Review and send manually in each app.
 2. **Side by side** marks sentences shared by every answer in green after whitespace normalization. Amber indicates other wording. Colors only compare text.
 3. Project briefs are excluded until confirmed after each edit. Use **Checkpoints → Save first** to keep your current session before restoring another. Up to ten checkpoints are kept.
-4. Attach one file under **Share with PC or another app**. Check whether the destination accepts both text and files. Split-screen placement depends on device and app support.
+4. Long-press to select up to eight documents of the same type or a set of images under **Share with PC or another app**. Check whether the destination accepts both text and files. Split-screen placement depends on device and app support.
 
-**Privacy**　Temporary sessions may disappear when the process ends. Copies can remain in other apps or on the clipboard. Settings let you hide recent previews, block captures or clear the current AIHub clipboard item.
+**Incoming shares**　One preview and four more messages can wait in memory, including while locked. Check the project and AI before saving. Changing a service destination revokes permission to include its supplement.
+
+**App lock**　Set a screen lock on Android 11 or later, then enable App lock in Settings. Authentication is required after the app is fully hidden or the screen is recreated. Captures and previews are blocked. Stored files are not encrypted by this option. The Android 13–15 emulator tests cover PIN authentication and cancellation. Physical biometric sensors remain unverified.
+
+**Privacy**　Hiding the recent preview requires Android 13+. Clipboard clearing is manual in the foreground, requires a matching AIHub marker and is not guaranteed. Temporary sessions may disappear when the process ends. Copies can remain in other apps or on the clipboard. Settings let you hide recent previews, block captures or clear the current AIHub clipboard item.
 
 ### Connecting apps and collecting replies
 
@@ -158,6 +162,7 @@ Signing certificate SHA-256
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
 
 </div>
+
 
 
 
