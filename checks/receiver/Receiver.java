@@ -47,6 +47,16 @@ public class Receiver extends Activity {
             button.setText(valid?"Attachment received "+mime:"Invalid attachment");
             button.setOnClickListener(v->finish());
         }
+        if(getIntent().getBooleanExtra("batchTest",false)){
+            button.setText("Share two texts");
+            button.setOnClickListener(v->{
+                java.util.ArrayList<CharSequence> texts=new java.util.ArrayList<>();
+                texts.add("BatchFirst48");texts.add("BatchSecond48");
+                startActivity(new Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain")
+                    .setPackage("com.ukbuild.aihub").putCharSequenceArrayListExtra(Intent.EXTRA_TEXT,texts));
+                finish();
+            });
+        }
         setContentView(button);
     }
 }

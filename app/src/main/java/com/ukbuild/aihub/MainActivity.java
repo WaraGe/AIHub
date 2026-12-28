@@ -240,20 +240,53 @@ public class MainActivity extends Activity {
             if("com.ukbuild.aihub.OPEN".equals(intent.getAction())&&incoming==null)waitingShare=intent;
         }else quick(intent);
         boolean selection=Intent.ACTION_PROCESS_TEXT.equals(intent.getAction());
-        if(!selection&&!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        boolean batch=Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction());
+        if(!selection&&!batch&&!Intent.ACTION_SEND.equals(intent.getAction()))return;
         setIntent(new Intent(this,MainActivity.class));
         String type=intent.getType();
         if(!"text/plain".equals(type)&&!"text/html".equals(type))return;
         try{
+            if(batch){
+                ArrayList<CharSequence> values=intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);
+                if(values==null||values.isEmpty())receiveClip(intent.getClipData());
+                else importBatch(values);
+                return;
+            }
             CharSequence raw=intent.getCharSequenceExtra(selection?Intent.EXTRA_PROCESS_TEXT:Intent.EXTRA_TEXT);
             if(raw==null&&"text/html".equals(type)){
                 String html=intent.getStringExtra(Intent.EXTRA_HTML_TEXT);
                 if(html!=null&&html.length()<=50000)raw=android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_COMPACT);
             }
-            if(raw==null&&intent.getClipData()!=null&&intent.getClipData().getItemCount()==1)
-                raw=intent.getClipData().getItemAt(0).getText();
+            if(raw==null&&intent.getClipData()!=null){receiveClip(intent.getClipData());return;}
             importText(raw);
         }catch(RuntimeException ex){toast(tr("공유 내용을 읽을 수 없습니다","Unable to read shared text"));}
+    }
+    private void receiveClip(ClipData clip){
+        if(clip==null||clip.getItemCount()<1||clip.getItemCount()>5){
+            toast(tr("텍스트 1~5개를 선택하세요","Select one to five text items"));return;
+        }
+        ArrayList<CharSequence> values=new ArrayList<>();
+        for(int i=0;i<clip.getItemCount();i++)values.add(clip.getItemAt(i).getText());
+        importBatch(values);
+    }
+    private void importBatch(List<CharSequence> values){
+        int available=5-pendingTexts.size()-(incoming==null?0:1);
+        if(values.size()>available){
+            toast(tr("대기 공간이 부족해 받지 않았습니다. 확인 후 다시 공유하세요","Nothing imported. Review pending items and share again."));return;
+        }
+        ArrayList<String> checked=new ArrayList<>();
+        for(CharSequence item:values){
+            if(item==null||item.length()>50000||item.toString().trim().isEmpty()){
+                toast(tr("일반 텍스트만 지원합니다. 묶음을 가져오지 않았습니다","Only plain text is supported. Nothing imported."));return;
+            }
+            checked.add(item.toString());
+        }
+        if(locked)waitingShare=null;
+        boolean start=incoming==null;
+        if(start)incoming=checked.remove(0);
+        pendingTexts.addAll(checked);
+        if(start&&!locked)preview();
+        else if(!locked)toast(tr("다음 미리보기 대기 · ","Waiting for review · ")+pendingTexts.size());
     }
     void importText(CharSequence raw){
         if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
