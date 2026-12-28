@@ -812,8 +812,51 @@ public class MainActivity extends Activity {
         if(ids.isEmpty()){toast(tr("실행 가능한 앱이 없습니다","No launchable apps"));return;}
         String[] labels=new String[ids.size()];
         for(int i=0;i<labels.length;i++)labels[i]=found.get(ids.get(i))+"\n"+ids.get(i);
-        choose(tr("설치된 앱 선택","Select installed app"),labels,n->{
-            String id=ids.get(n);
+        LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(1);
+        EditText search=new EditText(this);search.setSingleLine(true);
+        search.setHint(tr("앱 이름 또는 패키지 검색","Search app or package"));
+        search.setTextColor(fg);search.setHintTextColor(fg);
+        search.setPadding(dp(18),dp(12),dp(18),dp(12));wrapper.addView(search);
+        CheckBox sharing=new CheckBox(this);sharing.setTextColor(fg);
+        sharing.setText(tr("텍스트 공유 지원 앱만","Only text share targets"));wrapper.addView(sharing);
+        ListView list=new ListView(this);
+        wrapper.addView(list,new LinearLayout.LayoutParams(-1,dp(getResources().getConfiguration().screenHeightDp/2)));
+        ArrayList<String> filtered=new ArrayList<>(),visible=new ArrayList<>();
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,visible){
+            public View getView(int position,View recycled,ViewGroup parent){
+                TextView item=(TextView)super.getView(position,recycled,parent);
+                item.setTextColor(fg);item.setSingleLine(false);item.setMaxLines(4);item.setTextSize(15);
+                item.setPadding(dp(16),dp(10),dp(16),dp(10));return item;
+            }
+        };
+        list.setAdapter(adapter);
+        Set<String> receivers=new HashSet<>();
+        for(android.content.pm.ResolveInfo match:getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_SEND).setType("text/plain"),0))
+            if(match.activityInfo!=null&&match.activityInfo.exported)receivers.add(match.activityInfo.packageName);
+        AlertDialog picker=dialog(tr("설치된 앱 선택","Select installed app")).setView(wrapper).setNegativeButton(tr("취소","Cancel"),null).create();
+        Runnable filter=()->{
+            filtered.clear();visible.clear();
+            String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
+            for(int k=0;k<labels.length;k++){
+                String candidate=ids.get(k);
+                if(sharing.isChecked()&&!receivers.contains(candidate))continue;
+                if(!labels[k].toLowerCase(Locale.ROOT).contains(q))continue;
+                filtered.add(candidate);visible.add(labels[k]);
+            }
+            adapter.notifyDataSetChanged();list.setSelection(0);
+            picker.setTitle(tr("설치된 앱 선택","Select installed app")+" · "+filtered.size());
+        };
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence t,int st,int count,int after){}
+            public void onTextChanged(CharSequence t,int st,int before,int count){filter.run();}
+            public void afterTextChanged(android.text.Editable t){}
+        });
+        sharing.setOnCheckedChangeListener((button,checked)->filter.run());
+        filter.run();display(picker);
+        list.setOnItemClickListener((parent,view,position,rowId)->{
+            if(position<0||position>=filtered.size())return;
+            String id=filtered.get(position);picker.dismiss();
+
             if(launcher(id)==null){toast(tr("앱을 실행할 수 없습니다","App unavailable"));return;}
             display(dialog(found.get(id)).setMessage(id+"\n\n"+(accepts(id)?tr("텍스트 공유 또는 복사 후 열기","Share text or copy and open"):tr("복사 후 열기만 지원","Copy and open only")))
                 .setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("연결","Connect"),(d,j)->{
@@ -1330,7 +1373,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast(tr("파일을 확인하세요","Check the file"));}
     }
     void settings(){
-        root.addView(label("AIHub  ·  0.3.1",19));
+        root.addView(label("AIHub  ·  0.3.2",19));
         button(tr("업데이트 확인","Check for updates"),this::updates);
         privacyMenu();
         button(tr("AIHub 복사 내용 지우기","Clear AIHub clipboard"),this::clearOwnClipboard);
@@ -1368,7 +1411,7 @@ public class MainActivity extends Activity {
             android.graphics.drawable.Drawable d=getDrawable(getResources().getIdentifier("hub"+i,"drawable",getPackageName()));
             d.setBounds(0,0,dp(56),dp(56));t.setCompoundDrawables(null,d,null,null);t.setCompoundDrawablePadding(dp(8));cell(l,t);
         }
-        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.1","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
+        root.addView(label(tr("아이콘을 변경하면 런처가 새로고침될 수 있어요.\nAIHub  ·  0.3.2","Your launcher may refresh after switching icons.\nAIHub  ·  0.1.6"),14));
     }
     void icon(int id){
         if(id==num("icon"))return;
