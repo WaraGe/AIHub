@@ -993,7 +993,7 @@ public class MainActivity extends Activity {
                 display(dialog(tr("공유할 요청 확인","Review before sharing")).setMessage(text).setPositiveButton(tr("공유 대상 선택","Choose destination"),(d,j)->{
                     Intent out=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
                     shareChooser(out);
-                }).setNeutralButton(tr("파일 함께 선택","Attach file"),(dlg,n)->{
+                }).setNeutralButton(tr("파일 함께 선택","Attach file"),(dlg,buttonId)->{
                     pendingShare=text;
                     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),73);}
                     catch(RuntimeException e){pendingShare=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
