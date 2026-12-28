@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         if(getLastNonConfigurationInstance() instanceof Retained){
             Retained state=(Retained)getLastNonConfigurationInstance();
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
-            session=state.session;ownToken=state.token;resumeCompare=state.comparison;
+            session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
             incoming=state.preview;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
@@ -305,8 +305,8 @@ public class MainActivity extends Activity {
     void pasteText(){
         try{
             ClipData data=getSystemService(ClipboardManager.class).getPrimaryClip();
-            importText(data==null||data.getItemCount()==0?null:data.getItemAt(0).getText());
-        }catch(SecurityException e){toast(tr("클립보드를 읽을 수 없습니다","Cannot access clipboard"));}
+            receiveClip(data);
+        }catch(RuntimeException e){toast(tr("클립보드를 읽을 수 없습니다","Cannot access clipboard"));}
     }
     int lastTarget=-1;
     long lastTime;
@@ -710,6 +710,7 @@ public class MainActivity extends Activity {
         local("draft",next);page=0;scroll=null;show();
     }
     String ownToken;
+    long ownTimestamp;
     void writeClipboard(String text){
         String token=UUID.randomUUID().toString();
         ClipData clip=ClipData.newPlainText("AIHub",text);
@@ -718,19 +719,28 @@ public class MainActivity extends Activity {
         flags.putString("com.ukbuild.aihub.owner",token);
         clip.getDescription().setExtras(flags);
         try{
-            getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-            ownToken=token;
+            ClipboardManager manager=getSystemService(ClipboardManager.class);
+            ownToken=null;ownTimestamp=0;
+            manager.setPrimaryClip(clip);
+            // A later pasteboard write can reuse all of our ClipDescription extras.
+            try{
+                ClipDescription stored=manager.getPrimaryClipDescription();
+                if(stored!=null&&stored.getTimestamp()>0&&stored.getExtras()!=null&&
+                    token.equals(stored.getExtras().getString("com.ukbuild.aihub.owner"))){
+                    ownTimestamp=stored.getTimestamp();ownToken=token;
+                }
+            }catch(SecurityException ignored){ /* Copy succeeded, ownership unknown. */ }
         }catch(SecurityException ex){ownToken=null;throw ex;}
     }
     void clearOwnClipboard(){
         ClipboardManager manager=getSystemService(ClipboardManager.class);
         try{
             ClipDescription description=manager.getPrimaryClipDescription();
-            if(ownToken==null||description==null||description.getExtras()==null||
+            if(ownToken==null||ownTimestamp<=0||description==null||description.getTimestamp()!=ownTimestamp||description.getExtras()==null||
                 !ownToken.equals(description.getExtras().getString("com.ukbuild.aihub.owner"))){
-                toast(tr("이 세션에서 복사한 항목이 아니어서 그대로 두었습니다","Clipboard unchanged · no matching AIHub copy"));return;
+                toast(tr("이 세션에서 복사한 항목이 아니어서 그대로 두었습니다","Clipboard unchanged · no matching AIHub copy"));ownToken=null;ownTimestamp=0;return;
             }
-            manager.clearPrimaryClip();ownToken=null;
+            manager.clearPrimaryClip();ownToken=null;ownTimestamp=0;
             toast(tr("AIHub 복사 내용 삭제됨","AIHub clipboard cleared"));
         }catch(SecurityException ex){toast(tr("클립보드를 확인할 수 없습니다","Cannot check clipboard"));}
     }
@@ -923,12 +933,12 @@ public class MainActivity extends Activity {
         Session session;
         String token,preview,readProject,pendingShare,project,attachmentProject;
         int target;
-        long time;
+        long time,copiedAt;
     }
     public Object onRetainNonConfigurationInstance(){
         save();
         Retained state=new Retained();
-        state.session=session;state.token=ownToken;
+        state.session=session;state.token=ownToken;state.copiedAt=ownTimestamp;
         state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
         state.queued=new ArrayDeque<>(pendingTexts);

@@ -21,6 +21,17 @@ public class Receiver extends Activity {
                 finish();
             });
         }
+        if(getIntent().getBooleanExtra("reuseClip",false)){
+            button.setText("Extend copy");
+            button.setOnClickListener(v->{
+                android.content.ClipboardManager manager=getSystemService(android.content.ClipboardManager.class);
+                android.content.ClipData copy=manager.getPrimaryClip();
+                if(copy==null||copy.getDescription().getExtras()==null){button.setText("Missing copy");return;}
+                copy.addItem(new android.content.ClipData.Item("SecondClip49"));
+                manager.setPrimaryClip(copy);
+                finish();
+            });
+        }
         String mime=getIntent().getType();
         if(multi){
             java.util.ArrayList<android.net.Uri> files=getIntent().getParcelableArrayListExtra(Intent.EXTRA_STREAM);
