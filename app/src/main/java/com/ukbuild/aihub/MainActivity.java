@@ -976,7 +976,15 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(bg);
-        if(Build.VERSION.SDK_INT>=35)frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+        if(Build.VERSION.SDK_INT>=35){
+            frame.setOnApplyWindowInsetsListener((view,insets)->{
+                padWindow(view,insets);return insets;
+            });
+            // Tab changes replace the entire content view between system dispatches.
+            WindowInsets existing=getWindow().getDecorView().getRootWindowInsets();
+            if(existing!=null)padWindow(frame,existing);
+            frame.post(()->{if(frame.isAttachedToWindow())frame.requestApplyInsets();});
+        }
         scroll=new ScrollView(this);root=new LinearLayout(this);root.setOrientation(1);
         root.setPadding(dp(14),dp(16),dp(14),dp(118));scroll.addView(root);
         frame.addView(scroll);
@@ -994,6 +1002,11 @@ public class MainActivity extends Activity {
         root.addView(label(page==0?"AIHub":tabs[page],31));
         if(page==0)work();else if(page==1)manage();else if(page==2)projects();else settings();
         setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
+    }
+    private void padWindow(View view,WindowInsets insets){
+        Insets bars=insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        Insets ime=insets.getInsets(WindowInsets.Type.ime());
+        view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
     }
     void glass(FrameLayout frame,LinearLayout nav,ScrollView source){
         FrameLayout bar=new FrameLayout(this);
