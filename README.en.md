@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**0.3.8** · Link scrolling in short windows too. Enabling it aligns replies to the last pane you scrolled.
+**0.3.9** · Choose a project when saving a shared reply. The active draft stays in place and repeated appends are detected. [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.8/AIHub-0.3.8.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.3.8-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.3.9/AIHub-0.3.9.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.3.9-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -98,7 +98,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.3.6](https://github.com/WaraGe/AIHub/actions/runs/52220134077)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.3.9](https://github.com/WaraGe/AIHub/actions/runs/52231104896)
 
 <a id="looks"></a>
 
@@ -127,7 +127,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.3.8.apk
+apksigner verify --print-certs AIHub-0.3.9.apk
 ~~~
 
 </div>
@@ -158,4 +158,5 @@ Signing certificate SHA-256
 [Get the latest APK](https://github.com/WaraGe/AIHub/releases/latest) · [Report an issue](https://github.com/WaraGe/AIHub/issues)
 
 </div>
+
 
