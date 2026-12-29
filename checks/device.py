@@ -833,24 +833,40 @@ try:
     if os.getenv("GITHUB_ACTIONS")=="true":
         assert shell("getprop","ro.kernel.qemu").strip()=="1" and adb("get-serialno").strip().startswith("emulator-")
         pin="".join(str(secrets.randbelow(10)) for _ in range(5))
-        def credential_ready(page):
-            return any(n.get("package")=="com.android.systemui"
-                       and n.get("class")=="android.widget.EditText"
-                       and all(n.get(attr)=="true" for attr in ("password","focused","enabled"))
-                       for n in ET.fromstring(page).iter("node"))
+        def credential_field(page):
+            fields=[n for n in ET.fromstring(page).iter("node")
+                    if n.get("package")=="com.android.systemui"
+                    and n.get("class")=="android.widget.EditText"
+                    and n.get("password")=="true" and n.get("enabled")=="true"]
+            return fields[0] if len(fields)==1 else None
         def confirm_pin():
-            # The SystemUI window can exist before its credential field receives focus.
+            tapped=False
+            states=[]
             for _ in range(5):
                 try:
                     shell("rm","-f","/sdcard/auth-ready.xml")
                     shell("uiautomator","dump","/sdcard/auth-ready.xml")
-                    if credential_ready(shell("cat","/sdcard/auth-ready.xml")):
+                    page=shell("cat","/sdcard/auth-ready.xml")
+                    field=credential_field(page)
+                    if field is not None and field.get("focused")=="true":
                         break
+                    if field is not None:
+                        states.append("unfocused")
+                        bounds=list(map(int,re.findall(r"-?\d+",field.get("bounds",""))))
+                        if not tapped and len(bounds)==4:
+                            x,y,r,b=bounds
+                            if 0<=x<r and 0<=y<b:
+                                shell("input","tap",(x+r)//2,(y+b)//2)
+                                tapped=True
+                    else:
+                        nodes=list(ET.fromstring(page).iter("node"))
+                        states.append("system" if any(n.get("package")=="com.android.systemui" for n in nodes)
+                                      else "shield" if any(n.get("text")=="AIHub 잠김" for n in nodes) else "other")
                 except (sp.CalledProcessError,ET.ParseError):
-                    pass
+                    states.append("dump-error")
                 time.sleep(.4)
             else:
-                raise AssertionError("No focused SystemUI credential field")
+                raise AssertionError("No focused SystemUI credential field: "+",".join(states))
             for digit in pin:shell("input","keyevent",str(7+int(digit)))
             shell("input","keyevent","66")
             time.sleep(1)
