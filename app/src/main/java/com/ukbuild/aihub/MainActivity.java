@@ -626,7 +626,7 @@ public class MainActivity extends Activity {
                 }
                 if(same)return true;
             }
-            toast(tr("현재 작업이 바뀌었습니다. 복원 지점을 다시 여세요","Workspace changed. Reopen the checkpoint."));
+            toast(tr("현재 작업이 바뀌었습니다. 항목을 다시 여세요","Workspace changed. Reopen the item."));
             return false;
         };
     }
@@ -2034,9 +2034,14 @@ public class MainActivity extends Activity {
             String field=k+i,entry=get(field,"");if(entry.isEmpty())continue;
             n++;
             String caption=entry.split("\n",2)[0];
-            button(caption,()->choose(caption,new String[]{tr("현재 초안과 AI 구성 교체","Replace draft and services"),tr("삭제","Delete")},j->{
-                if(j==0)restore(entry);else confirm(tr("선택한 항목 삭제","Delete item"),()->p.edit().remove(field).apply());
-            }));
+            button(caption,()->{
+                java.util.function.BooleanSupplier unchanged=restoreGuard();
+                choose(caption,new String[]{tr("현재 초안과 AI 구성 교체","Replace draft and services"),tr("삭제","Delete")},j->{
+                    if(j==0){
+                        if(unchanged.getAsBoolean())restore(entry);
+                    }else confirm(tr("선택한 항목 삭제","Delete item"),()->p.edit().remove(field).apply());
+                });
+            });
         }
         if(n==0)root.addView(label(tr("저장된 항목이 없습니다.","No saved items"),14));
         else button(tr("전체 삭제","Delete all"),()->confirm(title+tr(" 전체 삭제"," · Delete all"),()->{for(int i=0;i<20;i++)p.edit().remove(k+i).apply();}));
