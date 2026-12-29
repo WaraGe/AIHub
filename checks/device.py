@@ -846,9 +846,24 @@ try:
     if os.getenv("GITHUB_ACTIONS")=="true":
         assert shell("getprop","ro.kernel.qemu").strip()=="1" and adb("get-serialno").strip().startswith("emulator-")
         pin="".join(str(secrets.randbelow(10)) for _ in range(5))
+        def credential_ready(page):
+            return any(n.get("package")=="com.android.systemui"
+                       and n.get("class")=="android.widget.EditText"
+                       and all(n.get(attr)=="true" for attr in ("password","focused","enabled"))
+                       for n in ET.fromstring(page).iter("node"))
         def confirm_pin():
-            time.sleep(2)
-            assert "com.android.systemui" in shell("dumpsys","window","windows") or "Biometric" in shell("dumpsys","biometric")
+            # The SystemUI window can exist before its credential field receives focus.
+            for _ in range(5):
+                try:
+                    shell("rm","-f","/sdcard/auth-ready.xml")
+                    shell("uiautomator","dump","/sdcard/auth-ready.xml")
+                    if credential_ready(shell("cat","/sdcard/auth-ready.xml")):
+                        break
+                except (sp.CalledProcessError,ET.ParseError):
+                    pass
+                time.sleep(.4)
+            else:
+                raise AssertionError("No focused SystemUI credential field")
             for digit in pin:shell("input","keyevent",str(7+int(digit)))
             shell("input","keyevent","66")
             time.sleep(1)
