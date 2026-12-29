@@ -266,13 +266,16 @@ public class MainActivity extends Activity {
                 return;
             }
             CharSequence raw=intent.getCharSequenceExtra(selection?Intent.EXTRA_PROCESS_TEXT:Intent.EXTRA_TEXT);
-            if(raw==null&&"text/html".equals(type)){
+            if(missingShareText(raw)&&"text/html".equals(type)){
                 String html=intent.getStringExtra(Intent.EXTRA_HTML_TEXT);
                 if(html!=null&&html.length()<=50000)raw=android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_COMPACT);
             }
-            if(raw==null&&intent.getClipData()!=null){receiveClip(intent.getClipData());return;}
+            if(missingShareText(raw)&&intent.getClipData()!=null){receiveClip(intent.getClipData());return;}
             importText(raw);
         }catch(RuntimeException ex){toast(tr("공유 내용을 읽을 수 없습니다","Unable to read shared text"));}
+    }
+    private static boolean missingShareText(CharSequence value){
+        return value==null||(value.length()<=50000&&value.toString().trim().isEmpty());
     }
     private void receiveClip(ClipData clip){
         if(clip==null||clip.getItemCount()<1||clip.getItemCount()>5){
