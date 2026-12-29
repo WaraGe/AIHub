@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**0.7.0** · Saving an unchanged reply keeps its indentation, trailing newline and review decision. [Roadmap](docs/ROADMAP.md)
+**0.7.1** · Saving an unchanged supplement or project brief keeps its inclusion setting. Opt in again after editing the text. [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.7.0/AIHub-0.7.0.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.7.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.7.1/AIHub-0.7.1.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.7.1-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -102,7 +102,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.7.0](https://github.com/WaraGe/AIHub/actions/runs/52446264321)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.7.1](https://github.com/WaraGe/AIHub/actions/runs/52453204378)
 
 <a id="looks"></a>
 
@@ -131,7 +131,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.7.0.apk
+apksigner verify --print-certs AIHub-0.7.1.apk
 ~~~
 
 </div>
