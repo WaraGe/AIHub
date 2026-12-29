@@ -22,7 +22,7 @@ def click(text,tap=True):
         (output/"last.xml").write_text(page)
         for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
+            if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","Append","Undo","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap and text in ("프로젝트 삭제","ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)
@@ -107,6 +107,17 @@ try:
     shell("input","text","Sample42")
     shell("input","keyevent","4") if "mInputShown=true" in shell("dumpsys","input_method") else None
     click("SAVE")
+    click("Clear draft")
+    click("Clear this draft?",False)
+    shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","DraftClear80","-n",pkg+"/.Share")
+    click("DraftClear80",False)
+    click("Append")
+    click("DELETE")
+    click("DraftClear80",False)
+    click("Undo")
+    click("AIHubTest42",False)
+    assert "DraftClear80" not in (output/"last.xml").read_text()
+    print("PASS stale clear preserves incoming draft and undo",flush=True)
     click("Clear draft")
     click("DELETE")
     click("What would you like",False)

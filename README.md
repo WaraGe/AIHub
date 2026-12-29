@@ -6,7 +6,7 @@
 
 <h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
 
-**0.7.8** · 여러 답변을 함께 공유하면 항목 수와 기존 본문이 일치할 때만 빈칸을 복구하고 순서대로 미리 보여줍니다. [변경 기록](notes/0.7.8.md) · [개발 계획](docs/ROADMAP.md)
+**0.7.9** · 프로젝트 삭제 확인창을 연 뒤 새 글이나 답변이 저장되면 삭제를 중단합니다. [변경 기록](notes/0.7.9.md) · [개발 계획](docs/ROADMAP.md)
 
 **한국어** · [English](README.en.md)
 
@@ -15,7 +15,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.7.8/AIHub-0.7.8.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.7.8-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.7.9/AIHub-0.7.9.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.7.9-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -137,7 +137,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52570639128)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52582239574)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -177,7 +177,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.7.8.apk
+apksigner verify --print-certs AIHub-0.7.9.apk
 ~~~
 
 </div>

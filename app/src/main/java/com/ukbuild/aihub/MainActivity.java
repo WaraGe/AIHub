@@ -914,6 +914,18 @@ public class MainActivity extends Activity {
                 .setPositiveButton(tr("앞에 넣기","Prepend"),(d,w)->{if(currentDraft.getAsBoolean())changeDraft(next);}).create());
         });
     }
+    private void confirmDraftDeletion(){
+        java.util.function.BooleanSupplier current=draftGuard();
+        String previousUndo=p.getString(key("undo"),null);
+        confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->{
+            if(!current.getAsBoolean())return;
+            if(!java.util.Objects.equals(previousUndo,p.getString(key("undo"),null))){
+                toast(tr("실행 취소 내용이 바뀌었습니다. 다시 확인하세요","Undo changed. Review it again."));
+                return;
+            }
+            p.edit().remove(key("draft")).remove(key("undo")).apply();
+        });
+    }
     private java.util.function.BooleanSupplier draftGuard(){
         Session owner=session;
         String origin=project(),before=local("draft");
@@ -1936,7 +1948,7 @@ public class MainActivity extends Activity {
         cell(handoff,action(tr("붙여넣기","Paste text"),this::pasteText));
         root.addView(label(tr("각 서비스에서 직접 붙여넣고 전송하세요. 초안은 이 기기에 저장됩니다.","Paste and send manually. Drafts stay on this device."),13));
         review();
-        button(tr("초안 삭제","Clear draft"),()->confirm(tr("현재 초안을 지울까요?","Clear this draft?"),()->p.edit().remove(key("draft")).remove(key("undo")).apply()));
+        button(tr("초안 삭제","Clear draft"),this::confirmDraftDeletion);
         root=base;
     }
     String project(){return p.getString("project","기본");}
