@@ -24,7 +24,7 @@ def click(text,tap=True):
             label=node.get("text","")
             if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
-                if tap and text in ("ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
+                if tap and text in ("프로젝트 삭제","ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)
                     if nav is not None:
                         top=int(re.findall(r"\d+",nav.get("bounds"))[1])
@@ -34,6 +34,9 @@ def click(text,tap=True):
                 if tap:shell("input","tap",(x+r)//2,(y+b)//2)
                 print("PASS",text,flush=True)
                 return
+        else:
+            if text=="프로젝트 삭제" and any(n.get("text")=="복원 지점" for n in tree.iter("node")):
+                shell("input","swipe","970","1350","970","950","450")
     raise AssertionError(text)
 try:
     apks=sorted(Path("dist").glob("*.apk"),key=lambda p:list(map(int,re.findall(r"\d+",p.name))))
@@ -399,6 +402,18 @@ try:
     click("OtherDraft25",False)
     click("역할 분담",False)
     print("PASS autosave",flush=True)
+    click("보관함")
+    click("프로젝트 삭제")
+    click("복원 지점도 삭제됩니다",False)
+    shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","NewProjectText79","-n",pkg+"/.Share")
+    click("초안에 추가")
+    click("삭제")
+    click("NewProjectText79",False)
+    click("Isolated25",False)
+    click("실행 취소")
+    click("OtherDraft25",False)
+    assert "NewProjectText79" not in (output/"last.xml").read_text()
+    print("PASS stale project deletion preserves new share and undo",flush=True)
     for duplicate in [False,True]:
         shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","LateReply39","-n",pkg+"/.Share")
         click("답변 저장 등")

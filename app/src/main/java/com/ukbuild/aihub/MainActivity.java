@@ -1943,6 +1943,32 @@ public class MainActivity extends Activity {
     String key(String k){return "pr/"+project()+"/"+k;}
     String local(String k){return session==null?get(key(k),""):session.data.getOrDefault(k,"");}
     void local(String k,String value){if(session==null)put(key(k),value);else session.data.put(k,value);}
+    private Map<String,Object> projectContents(String name){
+        String prefix=ProjectKeys.prefix(name);
+        Map<String,Object> contents=new HashMap<>();
+        for(Map.Entry<String,?> entry:p.getAll().entrySet())
+            if(entry.getKey().startsWith(prefix))contents.put(entry.getKey(),entry.getValue());
+        return contents;
+    }
+    private boolean canDeleteProject(String name,Map<String,Object> before){
+        return !locked&&session==null&&!name.equals("기본")&&name.equals(project())
+            &&Arrays.asList(projectList(false)).contains(name)&&before.equals(projectContents(name));
+    }
+    private void confirmProjectDeletion(){
+        String name=project();
+        Map<String,Object> before=projectContents(name);
+        confirm(displayProject()+" · "+tr("초안, 지침, 기록, 복원 지점도 삭제됩니다","Delete drafts, instructions, history and checkpoints too?"),()->{
+            if(!canDeleteProject(name,before)){
+                toast(tr("프로젝트가 바뀌어 삭제하지 않았습니다","Project changed. Nothing deleted."));
+                return;
+            }
+            ArrayList<String> list=new ArrayList<>(Arrays.asList(get("projects","기본").split("\n")));
+            list.remove(name);
+            SharedPreferences.Editor del=p.edit().putString("projects",android.text.TextUtils.join("\n",list)).putString("project","기본");
+            for(String field:before.keySet())del.remove(field);
+            prompt=null;del.apply();lastTarget=-1;scroll=null;
+        });
+    }
     void selectProject(String name){
         save();prompt=null;put("project",name);scroll=null;show();
     }
@@ -2203,13 +2229,7 @@ public class MainActivity extends Activity {
             root.addView(label(local("instruction"),14));
             button(tr("지침 삭제","Clear instructions"),()->confirm(tr("지침 삭제","Clear instructions"),()->local("instruction","")));
         }
-        if(!project().equals("기본"))button(tr("프로젝트 삭제","Delete project"),()->confirm(tr("초안, 지침, 기록, 복원 지점도 삭제됩니다","Delete drafts, instructions, history and checkpoints too?"),()->{
-            ArrayList<String> list=new ArrayList<>(Arrays.asList(get("projects","기본").split("\n")));
-            list.remove(project());
-            SharedPreferences.Editor del=p.edit().putString("projects",android.text.TextUtils.join("\n",list)).putString("project","기본");
-            for(String k:p.getAll().keySet())if(k.startsWith(key("")))del.remove(k);
-            del.apply();lastTarget=-1;scroll=null;show();
-        }));
+        if(!project().equals("기본"))button(tr("프로젝트 삭제","Delete project"),this::confirmProjectDeletion);
         button(tr("복사 기록 보관   ·   ","Save history   ·   ")+(num("history")==1?tr("켬","On"):tr("끔","Off")),()->{number("history",1-num("history"));show();});
         root.addView(label(tr("각 목록은 최근 20개까지 이 기기에 보관합니다.","Up to 20 entries per list on this device."),13));
         button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),this::exportProject);
