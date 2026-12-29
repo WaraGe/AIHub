@@ -833,6 +833,26 @@ try:
     if os.getenv("GITHUB_ACTIONS")=="true":
         assert shell("getprop","ro.kernel.qemu").strip()=="1" and adb("get-serialno").strip().startswith("emulator-")
         pin="".join(str(secrets.randbelow(10)) for _ in range(5))
+        def focus_state():
+            windows=shell("dumpsys","window")
+            focus=next((line for line in windows.splitlines() if "mCurrentFocus=" in line),"")
+            if pkg+"/" in focus:return "app"
+            if "Biometric" in focus or "com.android.systemui" in focus:return "system"
+            return "other" if focus and "null" not in focus else "none"
+        def unlock_from_shield():
+            # A visible accessibility tree need not be the current input window.
+            stable=0
+            for _ in range(16):
+                stable=stable+1 if focus_state()=="app" else 0
+                if stable>=2:break
+                time.sleep(.25)
+            else:raise AssertionError("AIHub shield did not gain input focus: "+focus_state())
+            click("잠금 해제")
+        def auth_diagnostic():
+            # Only emit fixed categories. Never upload raw logcat or credential input.
+            logs=shell("logcat","-d","-t","300","-s","BiometricService","AuthSession","AuthController","BiometricPrompt","InputDispatcher").lower()
+            flags=[k for k in ("authenticate","cancel","background","error","dismiss","obscured","untrusted","no focused window","showauthenticationdialog") if k in logs]
+            return focus_state()+"/"+",".join(flags)
         def credential_field(page):
             fields=[n for n in ET.fromstring(page).iter("node")
                     if n.get("package")=="com.android.systemui"
@@ -866,7 +886,7 @@ try:
                     states.append("dump-error")
                 time.sleep(.4)
             else:
-                raise AssertionError("No focused SystemUI credential field: "+",".join(states))
+                raise AssertionError("No focused SystemUI credential field: "+",".join(states)+" "+auth_diagnostic())
             for digit in pin:shell("input","keyevent",str(7+int(digit)))
             shell("input","keyevent","66")
             time.sleep(1)
@@ -888,7 +908,7 @@ try:
             locked_xml=(output/"last.xml").read_text()
             assert "LockedSecond46" not in locked_xml
             assert "OtherDraft25" not in locked_xml and "Hidden44" not in locked_xml
-            click("잠금 해제")
+            unlock_from_shield()
             time.sleep(2)
             shell("input","keyevent","4")
             time.sleep(1)
@@ -899,7 +919,7 @@ try:
                 shell("input","keyevent","4")
             click("AIHub 잠김",False)
             assert "Hidden44" not in (output/"last.xml").read_text()
-            click("잠금 해제")
+            unlock_from_shield()
             confirm_pin()
             click("Hidden44",False)
             assert "LockedSecond46" not in (output/"last.xml").read_text()
@@ -920,7 +940,7 @@ try:
             click("AIHub 잠김",False)
             hidden=(output/"last.xml").read_text()
             assert "PrivateLock49" not in hidden and "TempReply49" not in hidden
-            click("잠금 해제")
+            unlock_from_shield()
             confirm_pin()
             click("TempReply49",False)
             click("초안에 추가")
@@ -936,11 +956,16 @@ try:
             click("AI 답변으로 저장",False)
             shell("input","keyevent","3")
             time.sleep(1.5)
+            # Wait for both nested windows to be backgrounded before the second share.
+            for _ in range(16):
+                if focus_state()=="other":break
+                time.sleep(.25)
+            else:raise AssertionError("Home did not take focus from AIHub")
             shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","BehindPreview57","-n",pkg+"/.Share")
             click("AIHub 잠김",False)
             hidden=(output/"last.xml").read_text()
             assert "ResumePreview57" not in hidden and "BehindPreview57" not in hidden and "AI 답변으로 저장" not in hidden
-            click("잠금 해제")
+            unlock_from_shield()
             confirm_pin()
             click("AI 답변으로 저장",False)
             click("취소")

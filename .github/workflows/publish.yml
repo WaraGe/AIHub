@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · focus the unique credential field and classify prompt states
+# Last device recheck · synchronize unlock with input focus
