@@ -324,8 +324,11 @@ public class MainActivity extends Activity {
     int lastTarget=-1;
     long lastTime;
     String lastProject;
-    boolean recentTarget(){
-        return lastTarget>=0&&project().equals(lastProject)&&SystemClock.elapsedRealtime()-lastTime<1800000L&&agents(false).contains(lastTarget);
+    boolean recentTarget(String destination){
+        if((destination==null)!=(session!=null)||lastTarget<0)return false;
+        String owner=destination==null?project():destination;
+        long age=SystemClock.elapsedRealtime()-lastTime;
+        return owner.equals(lastProject)&&age>=0&&age<1800000L&&agents(false).contains(lastTarget);
     }
     // Never retain the view, spans, or a reference to the old activity.
     private static final class PendingEdit {
@@ -1661,7 +1664,8 @@ public class MainActivity extends Activity {
         for(int n=0;n<projects.length;n++){
             String pr=projects[n];
             labels[n]=(pr.equals("기본")?tr("기본","Default"):pr)
-                +(pr.equals(project())?tr(" · 현재"," · Current"):"");
+                +(pr.equals(project())?tr(" · 현재"," · Current"):"")
+                +(recentTarget(pr)?tr(" · 최근 요청"," · Last request"):"");
         }
         choose(tr("답변 저장 프로젝트","Save reply in project"),labels,n->chooseReplySource(text,projects[n]));
     }
@@ -1669,7 +1673,7 @@ public class MainActivity extends Activity {
         Session original=session;
         if((target==null)!=(original!=null))return;
         ArrayList<Integer> ids=agents(false);
-        boolean recent=recentTarget()&&(target==null||target.equals(project()));
+        boolean recent=recentTarget(target);
         if(recent){ids.remove(Integer.valueOf(lastTarget));ids.add(0,lastTarget);}
         String[] labels=new String[ids.size()];
         for(int j=0;j<ids.size();j++)labels[j]=name(ids.get(j))+(j==0&&recent?tr(" · 최근 요청"," · Last request"):"");
