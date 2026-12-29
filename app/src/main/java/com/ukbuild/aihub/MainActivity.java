@@ -2079,7 +2079,7 @@ public class MainActivity extends Activity {
             }).setNegativeButton(tr("취소","Cancel"),null).create()));
         button(tr("프로젝트 요약","Project brief")+" · "+(local("useBrief").equals("yes")?tr("요청에 포함","Included"):tr("제외","Excluded")),()->{
             choose(tr("프로젝트 요약","Project brief"),new String[]{tr("요약 작성·편집","Edit brief"),tr("요청에 포함","Include in requests"),tr("요청에서 제외","Exclude from requests"),tr("요약 삭제","Delete brief")},i->{
-                if(i==0)edit(tr("이전 작업 요약","Previous work"),local("brief"),true,v->{if(v.length()>5000)return false;local("brief",v);local("useBrief","");return true;});
+                if(i==0)editOptionalText(tr("이전 작업 요약","Previous work"),"brief","useBrief",-1);
                 if(i==1){if(local("brief").isEmpty()){toast(tr("요약을 먼저 작성하세요","Write a brief first"));return;}
                     display(dialog(tr("이 내용을 모든 일반 요청에 포함할까요?","Include this in all project requests?")).setMessage(local("brief")).setPositiveButton(tr("포함","Include"),(d,n)->{local("useBrief","yes");show();}).setNegativeButton(tr("취소","Cancel"),null).create());}
                 if(i==2){local("useBrief","");show();}
@@ -2104,6 +2104,16 @@ public class MainActivity extends Activity {
         button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),this::exportProject);
         archive("star",tr("즐겨찾기","Favorites"));archive("recent",tr("복사 기록","History"));
     }
+    private void editOptionalText(String heading,String field,String enabled,int agent){
+        String owner=project(),before=local(field);
+        edit(heading,before,true,input->{
+            if(input.length()>5000){toast(tr("최대 5천 자입니다","Limit is 5,000 characters"));return false;}
+            if(locked||session!=null||!owner.equals(project())||!before.equals(local(field)))return false;
+            if(agent>=0&&!agents(false).contains(agent))return false;
+            if(!input.equals(before))p.edit().putString(key(field),input).remove(key(enabled)).apply();
+            return true;
+        },null,true);
+    }
     void supplements(){
         if(session!=null)return;
         pick(false,id->{
@@ -2117,10 +2127,7 @@ public class MainActivity extends Activity {
                 tr("요청 미리보기","Preview request"),
                 tr("보충 초안 삭제","Delete supplement")
             },option->{
-                if(option==0)edit(heading,value,true,input->{
-                    if(input.length()>5000){toast(tr("최대 5천 자입니다","Limit is 5,000 characters"));return false;}
-                    p.edit().putString(key(field),input).remove(key(enabled)).apply();return true;
-                });
+                if(option==0)editOptionalText(heading,field,enabled,id);
                 if(option==1){
                     if(value.isEmpty()){toast(tr("보충 초안을 먼저 작성하세요","Write a supplement first"));return;}
                     display(dialog(heading).setMessage(tr("이 프로젝트에서 이 AI용으로 만든 요청에 아래 내용을 덧붙입니다. 외부 공유 시에도 포함됩니다.\n\n","Append to this service’s requests in this project, including external sharing.\n\n")+value)
