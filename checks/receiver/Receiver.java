@@ -34,9 +34,9 @@ public class Receiver extends Activity {
         }
         String mime=getIntent().getType();
         if("text/plain".equals(mime)&&message!=null&&message.contains("ChatGPT40.")){
-            StringBuilder expected=new StringBuilder("— ChatGPT —\nChatGPT40.");
+            StringBuilder expected=new StringBuilder("— ChatGPT —\n    ChatGPT40.");
             for(int i=0;i<190;i++)expected.append("LongSentenceForTesting.");
-            button.setText(Intent.ACTION_SEND.equals(getIntent().getAction())&&message.equals(expected.toString())
+            button.setText(Intent.ACTION_SEND.equals(getIntent().getAction())&&message.equals(expected.append("\n").toString())
                 ?"Accepted reply only":"Unexpected decision payload");
             button.setOnClickListener(v->finish());
         }

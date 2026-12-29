@@ -1113,9 +1113,9 @@ public class MainActivity extends Activity {
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
     void edit(String title,String old,boolean multi,Input fun){
-        edit(title,old,multi,fun,null);
+        edit(title,old,multi,fun,null,false);
     }
-    void edit(String title,String old,boolean multi,Input fun,String error){
+    void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing){
         EditText e=new EditText(this);
         if(session!=null){
             e.setSaveEnabled(false);
@@ -1126,8 +1126,9 @@ public class MainActivity extends Activity {
         e.setPadding(dp(24),dp(16),dp(24),dp(16));
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
         display(d);d.getButton(-1).setOnClickListener(v->{
-            String s=e.getText().toString().trim();
-            if(s.isEmpty()){e.setError(tr("입력 내용을 확인하세요","Check the input"));return;}
+            String raw=e.getText().toString();
+            String s=preserveSpacing?raw:raw.trim();
+            if(s.trim().isEmpty()){e.setError(tr("입력 내용을 확인하세요","Check the input"));return;}
             if(!fun.run(s)){
                 if(error==null)e.setError(tr("입력 내용을 확인하세요","Check the input"));
                 else{d.setTitle(error);d.getButton(-1).setEnabled(false);}
@@ -2019,7 +2020,7 @@ public class MainActivity extends Activity {
             if(!selected(i)&&answer.isEmpty()&&!reviewOrder.contains(i))continue;
             Session editSession=session;
             String editProject=project();
-            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->saveEditedReply(i,answer,s,editSession,editProject),tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen.")));
+            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->saveEditedReply(i,answer,s,editSession,editProject),tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen."),true));
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();

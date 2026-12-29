@@ -678,8 +678,11 @@ try:
             click("Two images received")
         click("OtherDraft25",False)
     print("PASS multi-image cancel, grant and caption",flush=True)
+    import shlex
     for source,lines in [("ChatGPT",190),("Gemini",110)]:
         body=source+"40."+"LongSentenceForTesting."*lines
+        if source=="ChatGPT":
+            body=shlex.quote("    "+body+"\n")
         shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT",body,"-n",pkg+"/.Share")
         click("답변 저장 등")
         click("AI 답변으로 저장")
@@ -761,6 +764,12 @@ try:
     top=int(re.findall(r"\d+",row.get("bounds"))[1])
     if top>900:
         shell("input","swipe","970","1350","970","850","600")
+    click("ChatGPT 답변 편집")
+    click("저장")
+    click("답변 판단")
+    click("ChatGPT · 채택",False)
+    shell("input","keyevent","4")
+    print("PASS unchanged indented reply retains acceptance",flush=True)
     click("ChatGPT 답변 편집")
     click("ChatGPT40.",False)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","FreshReply66","-n",pkg+"/.Share")
