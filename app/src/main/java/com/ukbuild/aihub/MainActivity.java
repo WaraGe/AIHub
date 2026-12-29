@@ -1663,7 +1663,7 @@ public class MainActivity extends Activity {
         String[] labels=projects.clone();
         for(int n=0;n<projects.length;n++){
             String pr=projects[n];
-            labels[n]=(pr.equals("기본")?tr("기본","Default"):pr)
+            labels[n]=ProjectKeys.replyLabel(pr.equals("기본")?tr("기본","Default"):pr)
                 +(pr.equals(project())?tr(" · 현재"," · Current"):"")
                 +(recentTarget(pr)?tr(" · 최근 요청"," · Last request"):"");
         }
@@ -1676,8 +1676,8 @@ public class MainActivity extends Activity {
         boolean recent=recentTarget(target);
         if(recent){ids.remove(Integer.valueOf(lastTarget));ids.add(0,lastTarget);}
         String[] labels=new String[ids.size()];
-        for(int j=0;j<ids.size();j++)labels[j]=name(ids.get(j))+(j==0&&recent?tr(" · 최근 요청"," · Last request"):"");
-        String title=target==null?displayProject():target.equals("기본")?tr("기본","Default"):target;
+        for(int j=0;j<ids.size();j++)labels[j]=ProjectKeys.replyLabel(name(ids.get(j)))+(j==0&&recent?tr(" · 최근 요청"," · Last request"):"");
+        String title=ProjectKeys.replyLabel(target==null?displayProject():target.equals("기본")?tr("기본","Default"):target);
         choose(tr("답변을 준 AI 선택","Choose reply source")+" · "+title,labels,j->{
             if(session!=original)return;
             int id=ids.get(j);
@@ -1685,7 +1685,7 @@ public class MainActivity extends Activity {
             String field=target==null?k:ProjectKeys.prefix(target)+k;
             String old=target==null?local(k):p.getString(field,"");
             if(old.equals(text)){
-                display(dialog(title+" · "+name(id)).setMessage(tr("이미 저장된 답변입니다","Reply already saved"))
+                display(dialog(title+" · "+ProjectKeys.replyLabel(name(id))).setMessage(tr("이미 저장된 답변입니다","Reply already saved"))
                     .setPositiveButton(tr("닫기","Close"),(dlg,which)->{if(previewDialog!=null)previewDialog.dismiss();}).create());return;
             }
             android.content.DialogInterface.OnClickListener saveReply=(dlg,which)->{
@@ -1700,15 +1700,15 @@ public class MainActivity extends Activity {
                 else p.edit().putString(field,next).remove(ProjectKeys.prefix(target)+"verdict"+id).apply();
                 if(target==null||target.equals(project())){page=0;scroll=null;show();}
                 if(previewDialog!=null)previewDialog.dismiss();
-                toast(title+" · "+name(id)+tr(" 답변 저장 완료"," reply saved"));
+                toast(title+" · "+ProjectKeys.replyLabel(name(id))+tr(" 답변 저장 완료"," reply saved"));
             };
-            AlertDialog.Builder replyDialog=dialog(title+" · "+name(id)).setMessage(text)
+            AlertDialog.Builder replyDialog=dialog(title+" · "+ProjectKeys.replyLabel(name(id))).setMessage(text)
                 .setPositiveButton(old.isEmpty()?tr("답변 저장","Save reply"):tr("기존 답변 교체","Replace reply"),saveReply)
                 .setNegativeButton(tr("취소","Cancel"),null);
             if(!old.isEmpty())replyDialog.setNeutralButton(tr("답변에 이어 붙이기","Append reply"),saveReply);
             if(old.endsWith("\n\n"+text)){
                 // A paragraph boundary need not be a reply boundary.
-                display(dialog(title+" · "+name(id))
+                display(dialog(title+" · "+ProjectKeys.replyLabel(name(id)))
                     .setMessage(tr("기존 답변 끝과 같습니다. 별도 답변인지 확인하세요.\n\n",
                         "This matches the end of the saved reply. Check whether this is a separate reply.\n\n")+text)
                     .setNegativeButton(tr("돌아가기","Back"),null)

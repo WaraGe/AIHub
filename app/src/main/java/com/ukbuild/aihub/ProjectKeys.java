@@ -1,6 +1,10 @@
 package com.ukbuild.aihub;
 
 final class ProjectKeys {
+    static String replyLabel(String name) {
+        if(!name.contains("·") && !name.contains("「") && !name.contains("」"))return name;
+        return "「"+name.replace("「","「「").replace("」","」」")+"」";
+    }
     static boolean validName(String name,String projects) {
         if(name.trim().isEmpty() || name.length()>40 || name.equalsIgnoreCase("Default")
             || name.contains("/") || java.util.Arrays.asList(projects.split("\n")).contains(name))return false;

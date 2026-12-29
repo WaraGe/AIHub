@@ -35,6 +35,10 @@ public class Checks {
             check(!ProjectKeys.validName(invalid,"기본\nB"));
         for(String valid:new String[]{"A","실험 2","A".repeat(40),"AI 🧪","팀 👩‍💻"})
             check(ProjectKeys.validName(valid,"기본\nB"));
+        java.util.Set<String> labels=new java.util.HashSet<>();
+        for(String n:new String[]{"A","A · 현재","A · 최근 요청","A · Current","A · Last request","「A · 현재」","A」","「A","Pickle","Pickle · 최근 요청","기본"})
+            for(String suffix:new String[]{""," · 현재"," · 최근 요청"," · 현재 · 최근 요청"," · Current"," · Last request"," · Current · Last request"})
+                check(labels.add(ProjectKeys.replyLabel(n)+suffix));
         check(!ProjectKeys.prefix("ABC").startsWith(ProjectKeys.prefix("A")));
         java.util.Set<String> common=ReplyDiff.common(java.util.Arrays.asList("공통 문장. 가격 1.5", "공통  문장. 가격 1.6"));
         check(common.contains("공통 문장."));
