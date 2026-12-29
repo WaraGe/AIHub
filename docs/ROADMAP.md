@@ -90,3 +90,15 @@
 ### 0.7.6 초안 보호와 공유 취소
 
 [0.7.5 검사](https://github.com/WaraGe/AIHub/actions/runs/52515725998/attempts/2)에서 Android 14 재검사까지 통과했다. [0.7.6](../notes/0.7.6.md)에서는 템플릿 확인 중 추가한 글과 실행 취소를 검사한다. 테스트 앱에서 일반 본문을 비우고 ClipData에만 답변을 넣어 공유한 뒤 취소했을 때 기존 초안이 유지되는지도 확인한다.
+
+## 공유 복귀 회귀 검사 순서
+
+[0.7.6 기기 검사](https://github.com/WaraGe/AIHub/actions/runs/52548459085) 이후 아래 후보를 하나씩 검증한다. 아래 항목은 아직 배포되지 않았다.
+
+1. 파일 선택 전에 다른 앱에서 초안을 바꾸면 이전 요청의 첨부 절차가 중단되는지 확인한다.
+2. 여러 텍스트 중 빈 항목만 [ClipData](https://developer.android.com/reference/android/content/ClipData)로 복구한다. 개수나 나머지 본문이 다르면 합치지 않는다.
+3. 프로젝트 삭제 확인 중 [공유](https://developer.android.com/training/sharing/receive)로 새 글이 들어오면 삭제를 중단한다.
+4. 초안 삭제 창을 연 뒤 DraftClear80을 추가하고 기존 창의 삭제를 누른다. 새 글이 남고 실행 취소로 원래 초안이 돌아와야 한다.
+5. 즐겨찾기나 복사 기록의 교체 메뉴를 연 뒤 Archive81을 추가한다. 기존 메뉴에서 교체해도 새 초안이 유지되어야 한다. 메뉴를 다시 열면 정상 교체가 가능해야 한다.
+
+[초안 보존 관련 사용자 보고](https://github.com/open-webui/open-webui/issues/29760)를 참고했다. 4·5번은 Java 모의 검사에서 기존 손실을 재현했고 Android 기기 검증이 남았다.
