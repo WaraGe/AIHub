@@ -121,7 +121,9 @@ try:
     click("개별 요청",False)
     click("템플릿")
     click("핵심 요약")
+    click("앞에 넣기",False)  # Wait for the template dialog before starting the share.
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","DraftGuard76","-n",pkg+"/.Share")
+    click("DraftGuard76",False)  # Verify the incoming preview before appending.
     click("초안에 추가")
     click("앞에 넣기")
     click("DraftGuard76",False)

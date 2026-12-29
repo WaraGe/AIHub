@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · synchronize unlock with input focus
+# Last device recheck · wait for template before sending shared draft
