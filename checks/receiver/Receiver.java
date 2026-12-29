@@ -85,6 +85,20 @@ public class Receiver extends Activity {
                 finish();
             });
         }
+        if(getIntent().getBooleanExtra("partialBatch",false)){
+            button.setText("Send partial batch");
+            button.setOnClickListener(v->{
+                java.util.ArrayList<CharSequence> values=new java.util.ArrayList<>();
+                values.add("First78");values.add(" ");
+                android.content.ClipData clip=android.content.ClipData.newPlainText("Replies","First78");
+                clip.addItem(new android.content.ClipData.Item("Second78"));
+                Intent share=new Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain")
+                    .setPackage("com.ukbuild.aihub").putCharSequenceArrayListExtra(Intent.EXTRA_TEXT,values);
+                share.setClipData(clip);
+                startActivity(share);
+                finish();
+            });
+        }
         setContentView(button);
     }
 }

@@ -261,8 +261,7 @@ public class MainActivity extends Activity {
         try{
             if(batch){
                 ArrayList<CharSequence> values=intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);
-                if(values==null||values.isEmpty())receiveClip(intent.getClipData());
-                else importBatch(values);
+                receiveBatch(values,intent.getClipData());
                 return;
             }
             CharSequence raw=intent.getCharSequenceExtra(selection?Intent.EXTRA_PROCESS_TEXT:Intent.EXTRA_TEXT);
@@ -276,6 +275,23 @@ public class MainActivity extends Activity {
     }
     private static boolean missingShareText(CharSequence value){
         return value==null||(value.length()<=50000&&value.toString().trim().isEmpty());
+    }
+    private void receiveBatch(List<CharSequence> values,ClipData clip){
+        if(values==null||values.isEmpty()){receiveClip(clip);return;}
+        // Never splice two different sets of replies. Only fill blanks when every
+        // populated slot agrees with the corresponding item in the second copy.
+        if(values.size()<=5&&clip!=null&&clip.getItemCount()==values.size()){
+            boolean missing=false,aligned=true;
+            for(int i=0;i<values.size();i++){
+                CharSequence original=values.get(i);
+                if(missingShareText(original)){missing=true;continue;}
+                CharSequence other=clip.getItemAt(i).getText();
+                if(original.length()>50000||other==null||other.length()!=original.length()
+                        ||!original.toString().contentEquals(other)){aligned=false;break;}
+            }
+            if(missing&&aligned){receiveClip(clip);return;}
+        }
+        importBatch(values);
     }
     private void receiveClip(ClipData clip){
         if(clip==null||clip.getItemCount()<1||clip.getItemCount()>5){
