@@ -1302,9 +1302,22 @@ public class MainActivity extends Activity {
                 page=0;scroll=null;show();
             }).setNegativeButton(tr("취소","Cancel"),null).create());
     }
+    private java.util.function.BooleanSupplier temporaryExitGuard(){
+        Session owner=session;
+        Map<String,String> before=new HashMap<>(owner.data);
+        Set<Integer> selected=new HashSet<>(owner.active);
+        return ()->!locked&&session==owner&&incoming==null&&pendingTexts.isEmpty()
+            &&before.equals(owner.data)&&selected.equals(owner.active);
+    }
     void finishTemporary(){
+        if(locked||session==null)return;
+        java.util.function.BooleanSupplier unchanged=temporaryExitGuard();
         display(dialog(tr("임시 요청과 답변을 모두 지울까요?","Discard temporary work?"))
             .setPositiveButton(tr("작업 종료","End session"),(d,w)->{
+                if(!unchanged.getAsBoolean()){
+                    toast(tr("임시 작업이 바뀌었습니다. 내용을 확인하고 다시 종료하세요","Temporary work changed. Review it before ending the session."));
+                    return;
+                }
                 autosave.removeCallbacks(pendingSave);prompt=null;incoming=null;pendingTexts.clear();lastTarget=-1;
                 session.data.clear();session.active.clear();session=null;
                 setIntent(new Intent(this,MainActivity.class));page=0;scroll=null;show();
