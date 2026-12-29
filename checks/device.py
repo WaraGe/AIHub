@@ -646,6 +646,17 @@ try:
     click("파일 함께 선택",False)
     click("취소")
     click("OtherDraft25",False)
+    click("PC 또는 다른 앱에 공유")
+    click("chatgpt.com")
+    click("공유할 요청 확인",False)
+    shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","BeforePicker77","-n",pkg+"/.Share")
+    click("초안에 추가")
+    click("파일 함께 선택")
+    click("BeforePicker77",False)
+    click("실행 취소")
+    click("OtherDraft25",False)
+    assert "BeforePicker77" not in (output/"last.xml").read_text()
+    print("PASS stale request cannot start attachment picker",flush=True)
     import base64
     # Exercise the system picker and sharesheet with a test-only, unprivileged recipient.
     png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")

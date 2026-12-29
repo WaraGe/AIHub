@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
-            incoming=state.preview;resumeEdit=state.edit;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;
+            incoming=state.preview;resumeEdit=state.edit;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;attachmentService=state.attachmentService;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -1231,6 +1231,7 @@ public class MainActivity extends Activity {
         Intent waitingShare,waitingResult;
         int resultCode,resultKind;
         Session session;
+        int attachmentService=-1;
         String token,preview,readProject,pendingShare,project,attachmentProject;
         int target;
         long time,copiedAt;
@@ -1245,7 +1246,7 @@ public class MainActivity extends Activity {
         if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
             ?new PendingEdit(editingShare):resumeEdit;
         state.fileRead=fileRead;state.pendingExport=pendingExport;
-        state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;
+        state.preview=incoming;state.readProject=readProject;state.pendingShare=pendingShare;state.attachmentProject=attachmentProject;state.attachmentService=attachmentService;
         state.target=lastTarget;state.time=lastTime;state.project=lastProject;
         return state;
     }
@@ -1296,7 +1297,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         button(tr("요청 복사하고 AI 열기","Copy and open AI"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
-            pick(true,i->open(i,request(i)));
+            pick(true,this::openRequest);
         });
         LinearLayout line=row();
         cell(line,action(tr("AI 선택","Choose AI"),()->{
@@ -1789,6 +1790,17 @@ public class MainActivity extends Activity {
             display(replyDialog.create());
         });
     }
+    private boolean currentRequest(int id,String text,String origin,Session owner){
+        if(!locked&&session==owner&&origin!=null&&origin.equals(project())&&agents(false).contains(id)
+                &&text!=null&&text.equals(request(id)))return true;
+        toast(tr("요청이나 작업이 바뀌었습니다. 다시 확인하세요","Request or workspace changed. Review again."));
+        return false;
+    }
+    private void openRequest(int id){
+        String text=request(id),origin=project();
+        Session owner=session;
+        open(id,text,()->currentRequest(id,text,origin,owner));
+    }
     void open(int i,String request){open(i,request,()->true);}
     void open(int i,String request,java.util.function.BooleanSupplier stillCurrent){
         if(!stillCurrent.getAsBoolean())return;
@@ -1871,7 +1883,7 @@ public class MainActivity extends Activity {
         prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         TextView send=action(tr("요청 복사하고 AI 열기   ↗","Copy and open AI   ↗"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
-            pick(true,i->open(i,request(i)));
+            pick(true,this::openRequest);
         });
         send.setBackground(water(shape(accent,0)));send.setTextColor(bg);cell(row(),send);
         LinearLayout shortcuts=row();
@@ -1890,13 +1902,16 @@ public class MainActivity extends Activity {
             pick(true,i->{
                 String text=request(i);
                 if(text.length()>60000){toast(tr("공유할 내용을 줄여주세요","Shorten the shared text"));return;}
+                String origin=project();
                 display(dialog(tr("공유할 요청 확인","Review before sharing")).setMessage(text).setPositiveButton(tr("공유 대상 선택","Choose destination"),(d,j)->{
+                    if(!currentRequest(i,text,origin,null))return;
                     Intent out=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
                     shareChooser(out);
                 }).setNeutralButton(tr("파일 함께 선택","Attach file"),(dlg,buttonId)->{
-                    pendingShare=text;attachmentProject=project();
+                    if(!currentRequest(i,text,origin,null))return;
+                    pendingShare=text;attachmentProject=origin;attachmentService=i;
                     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),73);}
-                    catch(RuntimeException e){pendingShare=null;attachmentProject=null;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
+                    catch(RuntimeException e){pendingShare=null;attachmentProject=null;attachmentService=-1;toast(tr("파일 앱을 확인하세요","File picker unavailable"));}
                 }).setNegativeButton(tr("취소","Cancel"),null).create());
             });
         });
@@ -2386,6 +2401,7 @@ public class MainActivity extends Activity {
         fileRead.start(getApplicationContext().getContentResolver(),uri);
         attachFileRead();
     }
+    private int attachmentService=-1;
     private String pendingShare,attachmentProject;
     void shareChooser(Intent out){
         try{startActivity(Intent.createChooser(out,tr("PC 연결 앱 또는 공유 대상","Share with")));}
@@ -2409,8 +2425,10 @@ public class MainActivity extends Activity {
         if(code==73){
             String text=pendingShare;pendingShare=null;
             String owner=attachmentProject;attachmentProject=null;
+            int service=attachmentService;attachmentService=-1;
             if(result!=RESULT_OK)return;
-            if(session!=null||!project().equals(owner)||text==null||data==null){
+            if(!currentRequest(service,text,owner,null))return;
+            if(data==null){
                 toast(tr("파일을 다시 선택하세요","Select the file again"));return;
             }
             try{
@@ -2448,12 +2466,12 @@ public class MainActivity extends Activity {
                 display(dialog(tr("파일 "+count+"개와 요청 공유","Share request and "+count+" file(s)")+" · "+displayProject())
                     .setMessage(send.getType()+"\n\n"+tr("선택할 앱에 파일 읽기 권한을 줍니다. 일부 앱은 글이나 파일만 받을 수 있어요.","The chosen app can read the file. Some apps accept only text or the file.")+"\n\n"+text)
                     .setNeutralButton(tr("요청 복사 후 공유","Copy then share"),(dlg,n)->{
-                        if(session!=null||!owner.equals(project()))return;
+                        if(!currentRequest(service,text,owner,null))return;
                         try{writeClipboard(text);shareChooser(send);}
                         catch(SecurityException blocked){toast(tr("복사하지 못해 공유를 중단했습니다","Sharing cancelled because copying failed"));}
                     })
                     .setPositiveButton(tr("공유 대상 선택","Choose destination"),(dlg,n)->{
-                        if(session==null&&owner.equals(project()))shareChooser(send);
+                        if(currentRequest(service,text,owner,null))shareChooser(send);
                     })
                     .setNegativeButton(tr("취소","Cancel"),null).create());
             }catch(RuntimeException e){toast(tr("파일에 접근할 수 없어요","Cannot access this file"));}
