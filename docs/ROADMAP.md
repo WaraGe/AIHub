@@ -80,3 +80,9 @@
 ### 0.7.5 공유 본문 누락 방지
 
 [0.7.4 검사](https://github.com/WaraGe/AIHub/actions/runs/52506258793)에서 Android 13·14·15 모두 복원 확인 중 추가한 초안이 유지됐다. [0.7.5](../notes/0.7.5.md)는 빈 일반 텍스트와 HTML 본문이 함께 온 경우를 검사한다. ClipData 대체 경로의 기기 검증이 남아 있다.
+
+### 2026-12-29 기기 검사와 공유 수신
+
+[0.7.5 기기 검사](https://github.com/WaraGe/AIHub/actions/runs/52515725998/attempts/1)에서 Android 14는 마지막 잠금 복귀 검사를 통과했지만 작업 시간이 30분에 도달해 취소됐다. 이후 검사부터 에뮬레이터 종료와 증거 업로드를 포함해 최대 40분을 허용한다. 세 기기의 성공 조건은 유지한다.
+
+[RikkaHub #2279](https://github.com/rikkahub/rikkahub/issues/2279)는 이미지 여러 개를 공유 목록에서 받는 기능을 요청했다. [#1832](https://github.com/rikkahub/rikkahub/issues/1832)와 [후속 댓글](https://github.com/rikkahub/rikkahub/issues/1832#issuecomment-5494997598)은 수신 대상 선택을 다룬다. AIHub에서는 기존 수동 프로젝트·AI 선택을 유지한다. [Android 공유 수신](https://developer.android.com/training/sharing/receive)과 [ClipData](https://developer.android.com/reference/android/content/ClipData)에 따라 빈 본문과 여러 텍스트가 결합된 공유의 누락 여부를 먼저 확인한다. 이미지 수신은 파일 접근 권한과 임시 작업 종료 시 폐기 검증이 남아 있다.
