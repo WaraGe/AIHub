@@ -2060,9 +2060,9 @@ public class MainActivity extends Activity {
             if(english)displayNames[0]="Default";
             choose(tr("프로젝트 전환","Switch project"),displayNames,i->selectProject(a[i]));
         });
-        button(tr("＋ 프로젝트","＋ New project"),()->edit(tr("프로젝트 이름","Project name"),"",false,s->{
+        button(tr("＋ 프로젝트","＋ New project"),()->edit(tr("프로젝트 이름 · 한 줄, 최대 40자","Project name · One line, up to 40 characters"),"",false,s->{
             String list=get("projects","기본");
-            if(s.length()>40||s.equalsIgnoreCase("Default")||s.contains("/")||Arrays.asList(list.split("\n")).contains(s))return false;
+            if(!ProjectKeys.validName(s,list))return false;
             put("projects",list+"\n"+s);selectProject(s);return true;
         }));
         if(projectList(true).length>0)button(tr("숨긴 프로젝트","Hidden projects")+" · "+projectList(true).length,this::archivedProjects);

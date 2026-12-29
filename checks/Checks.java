@@ -1,6 +1,7 @@
 package com.ukbuild.aihub;
 public class Checks {
-    static void check(boolean ok){if(!ok)throw new AssertionError();}
+    static int checks;
+    static void check(boolean ok){checks++;if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         check(Version.compare("v0.2.0","0.1.9")>0);
         check(Version.compare("v0.1.9","0.1.9")==0);
@@ -30,6 +31,10 @@ public class Checks {
         for(String k:new String[]{"tasks","url1","pkg2","language","projects","pr/project/draft","project","theme"}){
             check(ProjectKeys.map("B",k).equals(k));
         }
+        for(String invalid:new String[]{"A\nB","A\rB","A\tB","A/B","A\u2028B","A\u2029B","기본","B","default","  ","\u3000","\u00a0","\u200b\u200d","A".repeat(41)})
+            check(!ProjectKeys.validName(invalid,"기본\nB"));
+        for(String valid:new String[]{"A","실험 2","A".repeat(40),"AI 🧪","팀 👩‍💻"})
+            check(ProjectKeys.validName(valid,"기본\nB"));
         check(!ProjectKeys.prefix("ABC").startsWith(ProjectKeys.prefix("A")));
         java.util.Set<String> common=ReplyDiff.common(java.util.Arrays.asList("공통 문장. 가격 1.5", "공통  문장. 가격 1.6"));
         check(common.contains("공통 문장."));
@@ -44,6 +49,6 @@ public class Checks {
         check(ReplyDiff.changes("A","A\n").equals(java.util.Arrays.asList("  A","+ ")));
         check(ReplyDiff.changes("a\n".repeat(400),"b")==null);
         check(ReplyDiff.changes("a\n".repeat(399),"b")!=null);
-        System.out.println("56 checks passed");
+        System.out.println(checks+" checks passed");
     }
 }
