@@ -38,6 +38,37 @@ def click(text,tap=True):
             if text=="프로젝트 삭제" and any(n.get("text")=="복원 지점" for n in tree.iter("node")):
                 shell("input","swipe","970","1350","970","950","450")
     raise AssertionError(text)
+def secure_windows(dump, minimum):
+    windows=re.split(r"(?m)^\s*Window #\d+ ",dump)[1:]
+    visible=[w for w in windows if re.search(r"\bpackage="+re.escape(pkg)+r"(?=\s|$)",w) and "isOnScreen=true" in w]
+    if len(visible)<minimum:
+        raise AssertionError(f"Expected {minimum} on-screen AIHub windows, found {len(visible)}")
+    for w in visible:
+        if not re.search(r"(?m)^\s*fl=[^\n]*\b(?:FLAG_)?SECURE\b",w):
+            raise AssertionError("On-screen AIHub window missing FLAG_SECURE")
+
+def capture_probe(directory,name):
+    time.sleep(.8)
+    protected=name.startswith("blocked-")
+    # Preserve remote exit status and separate stderr from binary data.
+    result=sp.run(["adb","shell","-T","screencap","-p"],capture_output=True,timeout=15)
+    if result.returncode==0 and result.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
+        (Path(directory)/(name+".png")).write_bytes(result.stdout)
+        return
+    # Android 13/14 may refuse the entire capture. No pixels alone prove nothing.
+    if (protected and result.returncode==1 and not result.stdout and not result.stderr.strip()
+            and shell("getprop","ro.build.version.sdk").strip() in ("33","34")):
+        secure_windows(shell("dumpsys","window","windows"),2 if name.endswith("-dialog") else 1)
+        print("PASS",name,"SECURE window flags verified, capture unavailable",flush=True)
+        return
+    raise AssertionError(f"{name} invalid capture, status={result.returncode}, bytes={len(result.stdout)}")
+
+def check_images(directory):
+    images=list(Path(directory).glob("*.png"))
+    if images:
+        sp.run(["java","-Djava.awt.headless=true","checks/CaptureCheck.java",*map(str,images)],check=True)
+
+
 try:
     apks=sorted(Path("dist").glob("*.apk"),key=lambda p:list(map(int,re.findall(r"\d+",p.name))))
     for apk in [apks[0],apks[-2],apks[-1]]:
@@ -615,6 +646,10 @@ try:
         assert "TargetOnly41" in (output/"last.xml").read_text()
         click("취소")
     print("PASS brief opt-in",flush=True)
+    import tempfile
+    with tempfile.TemporaryDirectory() as control:
+        capture_probe(control,"visible-before-temp")
+        check_images(control)
     click("임시 작업")
     click("시작")
     click("임시 요청 입력")
@@ -629,14 +664,13 @@ try:
     import tempfile
     with tempfile.TemporaryDirectory() as private_dir:
         def private_probe(name):
-            time.sleep(.65)
-            (Path(private_dir)/(name+".png")).write_bytes(sp.check_output(["adb","exec-out","screencap","-p"]))
+            capture_probe(private_dir,name)
         private_probe("blocked-temp-dialog")
         click("취소")
         click("PrivateSession26",False)
         if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
         private_probe("blocked-temp-editor")
-        sp.run(["java","-Djava.awt.headless=true","checks/CaptureCheck.java",*map(str,Path(private_dir).glob("*.png"))],check=True)
+        check_images(private_dir)
     click("임시 작업 종료")
     click("임시 요청과 답변을 모두 지울까요?",False)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","TempAppend34","-n",pkg+"/.Share")
@@ -703,8 +737,7 @@ try:
     import tempfile
     with tempfile.TemporaryDirectory() as capture_dir:
         def probe(name):
-            time.sleep(.65)
-            (Path(capture_dir)/(name+".png")).write_bytes(sp.check_output(["adb","exec-out","screencap","-p"]))
+            capture_probe(capture_dir,name)
         probe("visible-recent-only")
         click("화면 보호")
         click("화면 캡처 차단")
@@ -722,7 +755,7 @@ try:
         click("기본")
         click("화면 보호",False)
         probe("visible-default")
-        sp.run(["java","-Djava.awt.headless=true","checks/CaptureCheck.java",*map(str,Path(capture_dir).glob("*.png"))],check=True)
+        check_images(capture_dir)
     print("PASS temporary workspace and privacy preferences",flush=True)
     click("분할 화면으로 열기")
     click("분할 화면으로 열기 · ON")
