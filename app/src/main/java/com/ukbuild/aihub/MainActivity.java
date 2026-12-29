@@ -586,6 +586,30 @@ public class MainActivity extends Activity {
             selector.dismiss();checkpoint.dismiss();changeDraft(next);
         });
     }
+    private java.util.function.BooleanSupplier restoreGuard(){
+        String origin=project();
+        Map<String,String> before=new HashMap<>();
+        before.put("draft",local("draft"));
+        before.put("route",local("route"));
+        List<Integer> services=new ArrayList<>(agents(false));
+        for(int id:services){
+            for(String prefix:new String[]{"answer","verdict","extraDraft","useExtra"}){
+                String field=prefix+id;
+                before.put(field,local(field));
+            }
+        }
+        return ()->{
+            if(!locked&&session==null&&origin.equals(project())&&services.equals(agents(false))){
+                boolean same=true;
+                for(Map.Entry<String,String> item:before.entrySet()){
+                    if(!item.getValue().equals(local(item.getKey()))){same=false;break;}
+                }
+                if(same)return true;
+            }
+            toast(tr("현재 작업이 바뀌었습니다. 복원 지점을 다시 여세요","Workspace changed. Reopen the checkpoint."));
+            return false;
+        };
+    }
     void checkpoints(){
         ArrayList<String> entries=new ArrayList<>(),titles=new ArrayList<>();
         for(int n=0;n<10;n++){
@@ -614,11 +638,13 @@ public class MainActivity extends Activity {
 
                 panel.addView(label(view.toString(),16));
                 preview.addView(panel);
+                java.util.function.BooleanSupplier unchanged=restoreGuard();
                 AlertDialog checkpoint=dialog(titles.get(i)).setView(preview)
                     .setPositiveButton(tr("복원","Restore"),(a,b)->display(dialog(tr("현재 초안, AI 구성과 답변을 교체할까요?","Replace draft, AI selection and replies?"))
                         .setMessage(tr("저장 후 복원은 현재 작업을 복원 지점에 남깁니다. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 AI 협업 순서도 저장됩니다.","Save first keeps the current session and AI order. Only the latest ten checkpoints are kept."))
                         .setNeutralButton(tr("저장 후 복원","Save first"),(c,w)->{
                             try{
+                                if(!unchanged.getAsBoolean())return;
                                 String backup=checkpointData();
                                 if(backup==null)return;
                                 entries.add(0,tr("교체 전 · ","Before restore · ")+java.text.DateFormat.getDateTimeInstance().format(new Date())+"\n"+backup);
@@ -627,7 +653,7 @@ public class MainActivity extends Activity {
                             }catch(org.json.JSONException ex){toast(tr("저장 실패 · 복원 중단","Save failed. Restore cancelled."));}
                         })
                         .setPositiveButton(tr("교체","Replace"),(c,w)->{
-                            restore(e,true);
+                            if(unchanged.getAsBoolean())restore(e,true);
                         }).setNegativeButton(tr("취소","Cancel"),null).create()))
                     .setNeutralButton(tr("삭제","Delete"),(a,b)->confirm(tr("복원 지점 삭제","Delete checkpoint"),()->{entries.remove(i-1);savePoints(entries);}))
                     .setNegativeButton(tr("닫기","Close"),null).create();

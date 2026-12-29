@@ -22,7 +22,7 @@ def click(text,tap=True):
         (output/"last.xml").write_text(page)
         for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["삭제","공유","SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
+            if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap and text in ("ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)
@@ -147,9 +147,15 @@ try:
     click("초안이 같습니다",False)
     click("닫기")
     click("닫기")
+    click("복원 지점")
+    click("Point30")
+    click("복원")
+    click("현재 초안, AI 구성과 답변을 교체할까요?",False)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","Revision50","-n",pkg+"/.Share")
     click("초안에 추가")
+    click("교체")
     click("Revision50",False)
+    print("PASS stale restore cannot overwrite newly shared draft",flush=True)
     click("보관함")
     click("복원 지점")
     click("Point30")
