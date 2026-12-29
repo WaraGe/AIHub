@@ -466,9 +466,10 @@ public class MainActivity extends Activity {
                 data.put(item.getKey(),val);
             }
             try{
+                java.util.function.BooleanSupplier currentDraft=draftGuard();
                 String text=PromptForm.render(body,local("draft"),data);
                 display(dialog(tr("적용 전 미리보기","Preview")).setMessage(text)
-                    .setPositiveButton(tr("초안에 적용","Apply"),(a,b)->{d.dismiss();changeDraft(text);})
+                    .setPositiveButton(tr("초안에 적용","Apply"),(a,b)->{if(currentDraft.getAsBoolean()){d.dismiss();changeDraft(text);}})
                     .setNegativeButton(tr("수정","Edit"),null).create());
             }catch(IllegalArgumentException ex){toast(tr("결과는 1~50,000자여야 합니다","Use 1 to 50,000 characters"));}
         });
@@ -891,10 +892,20 @@ public class MainActivity extends Activity {
         menu[titles.length]=tr("내 템플릿","My templates");
         choose(tr("요청 템플릿","Prompt templates"),menu,i->{
             if(i==titles.length){myForms();return;}
+            java.util.function.BooleanSupplier currentDraft=draftGuard();
             String next=prompts[i]+(local("draft").isEmpty()?"":"\n\n"+local("draft"));
             display(dialog(titles[i]).setMessage(prompts[i]).setNegativeButton(tr("취소","Cancel"),null)
-                .setPositiveButton(tr("앞에 넣기","Prepend"),(d,w)->changeDraft(next)).create());
+                .setPositiveButton(tr("앞에 넣기","Prepend"),(d,w)->{if(currentDraft.getAsBoolean())changeDraft(next);}).create());
         });
+    }
+    private java.util.function.BooleanSupplier draftGuard(){
+        Session owner=session;
+        String origin=project(),before=local("draft");
+        return ()->{
+            if(!locked&&owner==session&&origin.equals(project())&&before.equals(local("draft")))return true;
+            toast(tr("초안이나 작업이 바뀌었습니다. 다시 확인하세요","Draft or workspace changed. Review it again."));
+            return false;
+        };
     }
     void changeDraft(String next){
         if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
@@ -2089,8 +2100,11 @@ public class MainActivity extends Activity {
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();
-            cell(l,action(tr("초안으로","Use as draft"),()->display(dialog(tr("답변을 다음 초안으로 사용할까요?","Use this reply as the next draft?"))
-                .setPositiveButton(tr("사용","Use"),(d,j)->{if(sameReply(i,answer,editSession,editProject))changeDraft(answer);}).setNegativeButton(tr("취소","Cancel"),null).create())));
+            cell(l,action(tr("초안으로","Use as draft"),()->{
+                java.util.function.BooleanSupplier currentDraft=draftGuard();
+                display(dialog(tr("답변을 다음 초안으로 사용할까요?","Use this reply as the next draft?"))
+                .setPositiveButton(tr("사용","Use"),(d,j)->{if(currentDraft.getAsBoolean()&&sameReply(i,answer,editSession,editProject))changeDraft(answer);}).setNegativeButton(tr("취소","Cancel"),null).create());
+            }));
             cell(l,action(tr("다음 AI 검토","Send for review"),()->{
                 ArrayList<Integer> targets=agents(true);targets.remove(Integer.valueOf(i));
                 if(targets.isEmpty()){toast(tr("다른 AI도 선택해 주세요","Select another service"));return;}

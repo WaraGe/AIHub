@@ -75,6 +75,16 @@ public class Receiver extends Activity {
                 finish();
             });
         }
+        if(getIntent().getBooleanExtra("clipFallback",false)){
+            button.setText("Send clip fallback");
+            button.setOnClickListener(v->{
+                Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .setPackage("com.ukbuild.aihub").putExtra(Intent.EXTRA_TEXT,"   ");
+                share.setClipData(android.content.ClipData.newPlainText("Reply","ClipReply75"));
+                startActivity(share);
+                finish();
+            });
+        }
         setContentView(button);
     }
 }
