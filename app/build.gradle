@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.ukbuild.aihub'; compileSdk 35
- defaultConfig { applicationId 'com.ukbuild.aihub'; minSdk 28; targetSdk 35; versionCode 83; versionName '0.9.2' }
+ defaultConfig { applicationId 'com.ukbuild.aihub'; minSdk 28; targetSdk 35; versionCode 84; versionName '0.9.3' }
 }

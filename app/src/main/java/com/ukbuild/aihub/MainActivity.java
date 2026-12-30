@@ -1611,11 +1611,83 @@ public class MainActivity extends Activity {
         for(int i=0;i<6+num("extra");i++)if(!name(i).isEmpty()&&(!only||selected(i)))ids.add(i);
         return ids;
     }
+    private static LinkedHashSet<String> conditionLines(String text){
+        LinkedHashSet<String> lines=new LinkedHashSet<>();
+        for(String raw:text.split("[\\r\\n]+")){
+            String line=raw.trim();
+            if(!missingShareText(line))lines.add(line);
+        }
+        return lines;
+    }
+    private static String[] missingConditions(String pins,String draft){
+        LinkedHashSet<String> missing=conditionLines(pins);
+        missing.removeAll(conditionLines(draft));
+        return missing.toArray(new String[0]);
+    }
+    private static String restoreConditions(String draft,String[] missing,boolean[] selected){
+        StringBuilder result=new StringBuilder(draft);
+        for(int i=0;i<missing.length;i++)if(selected[i]){
+            if(result.length()>0&&result.charAt(result.length()-1)!='\n')result.append('\n');
+            result.append(missing[i]);
+        }
+        return result.toString();
+    }
+    private void manageConditions(){
+        if(session!=null||locked)return;
+        String origin=project(),before=local("pinnedLines");
+        java.util.function.BooleanSupplier current=()->!locked&&session==null&&origin.equals(project())&&before.equals(local("pinnedLines"));
+        Runnable modify=()->edit(tr("유지할 조건 · 한 줄씩 최대 10개, 각 200자","Required lines · up to 10 lines of 200 characters"),before,true,input->{
+            if(!current.getAsBoolean())return false;
+            LinkedHashSet<String> lines=conditionLines(input);
+            if(lines.isEmpty()||lines.size()>10)return false;
+            for(String line:lines)if(line.length()>200)return false;
+            local("pinnedLines",android.text.TextUtils.join("\n",lines));
+            return true;
+        });
+        if(before.isEmpty()){modify.run();return;}
+        choose(tr("유지할 조건","Required lines"),new String[]{tr("조건 편집","Edit lines"),tr("조건 삭제","Delete lines")},which->{
+            if(which==0)modify.run();
+            else confirm(tr("이 프로젝트의 조건만 삭제할까요?","Remove required lines for this project?"),()->{
+                if(current.getAsBoolean())p.edit().remove(key("pinnedLines")).apply();
+            });
+        });
+    }
+    private void checkConditions(Runnable proceed){
+        if(locked)return;
+        if(session!=null){proceed.run();return;}
+        String pins=local("pinnedLines");
+        if(pins.isEmpty()){proceed.run();return;}
+        String draft=local("draft");
+        String[] missing=missingConditions(pins,draft);
+        if(missing.length==0){proceed.run();return;}
+        java.util.function.BooleanSupplier guard=draftGuard();
+        boolean[] checked=new boolean[missing.length];
+        AlertDialog warning=dialog(tr("초안에 없는 조건 · 선택해 복원","Missing draft lines · select to restore"))
+            .setMultiChoiceItems(missing,checked,(d,i,on)->checked[i]=on)
+            .setNegativeButton(tr("취소","Cancel"),null)
+            .setNeutralButton(tr("그대로 진행","Continue as is"),(d,i)->{
+                if(guard.getAsBoolean()&&pins.equals(local("pinnedLines")))proceed.run();
+            })
+            .setPositiveButton(tr("선택 복원","Restore selected"),null).create();
+        display(warning);
+        warning.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!guard.getAsBoolean()||!pins.equals(local("pinnedLines"))){warning.dismiss();return;}
+            String next=restoreConditions(draft,missing,checked);
+            if(next.equals(draft)){toast(tr("복원할 조건을 선택하세요","Select lines first"));return;}
+            if(next.length()>50000){toast(tr("합친 내용이 5만 자를 넘습니다","Combined text exceeds 50,000 characters"));return;}
+            warning.dismiss();
+            changeDraft(next);
+        });
+    }
     void pick(boolean only,Pick fun){
         ArrayList<Integer> ids=agents(only);if(ids.isEmpty()){toast(tr("AI를 먼저 선택하세요","Select an AI first"));return;}
         String[] items=new String[ids.size()];
         for(int j=0;j<ids.size();j++)items[j]=name(ids.get(j))+"  ·  "+destination(ids.get(j))+(session==null&&local("useExtra"+ids.get(j)).equals("yes")?tr(" · 보충 포함"," · Supplement on"):"");
-        choose(tr("서비스 선택","Choose a service"),items,j->fun.run(ids.get(j)));
+        choose(tr("서비스 선택","Choose a service"),items,j->{
+            int id=ids.get(j);
+            if(only)checkConditions(()->fun.run(id));
+            else fun.run(id);
+        });
     }
     boolean valid(String s){return Links.valid(s);}
     String defaultPkg(int i){return i==3?"com.facebook.aura":i==4?"com.pickle.client":"";}
@@ -2015,7 +2087,7 @@ public class MainActivity extends Activity {
         if(p.contains(key("undo")))cell(shortcuts,action(tr("실행 취소","Undo"),()->{
             local("draft",local("undo"));p.edit().remove(key("undo")).apply();show();
         }));
-        button(tr("AI 협업 순서","AI workflow"),this::routeMenu);
+        button(tr("AI 협업 순서","AI workflow"),()->checkConditions(this::routeMenu));
         button(tr("☆  요청과 AI 구성 저장","☆ Save prompt and services"),()->edit(tr("즐겨찾기 이름","Favorite name"),"",false,s->{record("star",s);return true;}));
         button(tr("PC 또는 다른 앱에 공유","Share with PC or another app"),()->{
             if(local("draft").trim().isEmpty()){toast(tr("요청을 입력하세요","Enter a request"));return;}
@@ -2364,6 +2436,7 @@ public class MainActivity extends Activity {
         button(tr("복사 기록 보관   ·   ","Save history   ·   ")+(num("history")==1?tr("켬","On"):tr("끔","Off")),()->{number("history",1-num("history"));show();});
         root.addView(label(tr("각 목록은 최근 20개까지 이 기기에 보관합니다.","Up to 20 entries per list on this device."),13));
         button(tr("지침·초안·답변 내보내기","Export instructions, draft and replies"),this::exportProject);
+        button(tr("유지할 조건 · 전달 전 초안 확인","Required lines · check draft before handoff"),this::manageConditions);
         archive("star",tr("즐겨찾기","Favorites"));archive("recent",tr("복사 기록","History"));
     }
     private void editOptionalText(String heading,String field,String enabled,int agent){
