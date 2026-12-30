@@ -543,9 +543,28 @@ public class MainActivity extends Activity {
                     .setNegativeButton(tr("닫기","Close"),null).create()));
         });
     }
+    private static String checkpointDecision(String reply,String value){
+        if(reply.isEmpty()||value.isEmpty())return "";
+        int split=value.indexOf('\n');
+        if(split<0||value.length()-split-1>200)return "";
+        String code=value.substring(0,split);
+        return ("accept".equals(code)||"hold".equals(code)||"exclude".equals(code))?value:"";
+    }
+    private String savedDecision(org.json.JSONObject data,int id){
+        if(!project().equals(data.optString("decisionProject","")))return "";
+        return checkpointDecision(data.optString("reply"+id,""),data.optString("decision"+id,""));
+    }
     String checkpointData() throws org.json.JSONException {
+        if(session!=null||locked)return null;
         org.json.JSONObject data=new org.json.JSONObject(snapshot()).put("route",local("route"));
-        for(int id:agents(false))if(!local("answer"+id).isEmpty())data.put("reply"+id,local("answer"+id));
+        data.put("decisionProject",project());
+        for(int id:agents(false)){
+            String reply=local("answer"+id);
+            if(reply.isEmpty())continue;
+            data.put("reply"+id,reply);
+            String decision=checkpointDecision(reply,local("verdict"+id));
+            if(!decision.isEmpty())data.put("decision"+id,decision);
+        }
         org.json.JSONObject additions=new org.json.JSONObject();
         for(int id:agents(false))if(!local("extraDraft"+id).isEmpty())additions.put(String.valueOf(id),local("extraDraft"+id));
         data.put("supplements",additions);
@@ -636,7 +655,7 @@ public class MainActivity extends Activity {
             String e=local("point"+n);
             if(!e.isEmpty()){entries.add(e);titles.add(e.split("\n",2)[0]);}
         }
-        titles.add(0,tr("＋ 현재 초안과 답변 저장","＋ Save draft and replies"));
+        titles.add(0,tr("＋ 현재 초안과 답변 저장 · 판단 포함","＋ Save draft and replies with decisions"));
         choose(tr("복원 지점 · 최근 10개","Checkpoints · Last 10"),titles.toArray(new String[0]),i->{
             if(i==0){
                 edit(tr("복원 지점 이름","Checkpoint name"),java.text.DateFormat.getDateTimeInstance().format(new Date()),false,s->{
@@ -651,7 +670,12 @@ public class MainActivity extends Activity {
             try{
                 org.json.JSONObject data=new org.json.JSONObject(e.substring(e.indexOf('\n')+1));
                 StringBuilder view=new StringBuilder(data.getString("text"));
-                for(int id:agents(false))if(data.has("reply"+id))view.append("\n\n").append(name(id)).append("\n").append(data.optString("reply"+id));
+                for(int id:agents(false))if(data.has("reply"+id)){
+                    String[] decision=savedDecision(data,id).split("\n",2);
+                    view.append("\n\n").append(name(id)).append(" · ").append(verdictLabel(decision[0]));
+                    if(decision.length==2&&!decision[1].isEmpty())view.append("\n").append(decision[1]);
+                    view.append("\n").append(data.optString("reply"+id));
+                }
                 String saved=data.getString("text");
                 ScrollView preview=new ScrollView(this);
                 LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
@@ -661,7 +685,7 @@ public class MainActivity extends Activity {
                 java.util.function.BooleanSupplier unchanged=restoreGuard();
                 AlertDialog checkpoint=dialog(titles.get(i)).setView(preview)
                     .setPositiveButton(tr("복원","Restore"),(a,b)->display(dialog(tr("현재 초안, AI 구성과 답변을 교체할까요?","Replace draft, AI selection and replies?"))
-                        .setMessage(tr("저장 후 복원은 현재 작업을 복원 지점에 남깁니다. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 AI 협업 순서도 저장됩니다.","Save first keeps the current session and AI order. Only the latest ten checkpoints are kept."))
+                        .setMessage(tr("저장 후 복원은 현재 작업을 복원 지점에 남깁니다. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 협업 순서, 답변 판단과 이유도 저장됩니다. 판단이 없는 답변은 미검토로 돌아갑니다.","New checkpoints keep AI order, decisions and reasons. Replies without saved decisions become unreviewed. Only the latest ten checkpoints are kept."))
                         .setNeutralButton(tr("저장 후 복원","Save first"),(c,w)->{
                             try{
                                 if(!unchanged.getAsBoolean())return;
@@ -2027,8 +2051,13 @@ public class MainActivity extends Activity {
     }
     void restore(String entry){restore(entry,false);}
     void restore(String entry,boolean full){
+        if(locked||session!=null)return;
         try{
             org.json.JSONObject o=new org.json.JSONObject(entry.substring(entry.indexOf('\n')+1));
+            if(full&&o.has("decisionProject")&&!project().equals(o.optString("decisionProject",""))){
+                toast(tr("다른 프로젝트의 복원 지점입니다","Checkpoint belongs to another project"));
+                return;
+            }
             SharedPreferences.Editor change=p.edit().putString(key("undo"),local("draft"))
                 .putString(key("draft"),o.getString("text")).putString(key("mode"),o.getString("mode"))
                 .putString(key("task"),o.getString("task"));
@@ -2039,7 +2068,10 @@ public class MainActivity extends Activity {
                 if(use)change.putString(key("role"+i),o.getString("ai"+i));
                 if(full)change.putString(key("answer"+i),o.optString("reply"+i,""));
                 if(full&&o.has("supplements"))change.putString(key("extraDraft"+i),o.getJSONObject("supplements").optString(String.valueOf(i),""));
-                change.remove(key("useExtra"+i)).remove(key("verdict"+i));
+                change.remove(key("useExtra"+i));
+                String decision=full?savedDecision(o,i):"";
+                if(decision.isEmpty())change.remove(key("verdict"+i));
+                else change.putString(key("verdict"+i),decision);
             }
             change.apply();
             lastTarget=-1;

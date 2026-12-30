@@ -6,7 +6,7 @@
 
 <h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
 
-**0.8.3** · 검토 요청을 준비한 뒤 초안이나 답변이 바뀌면 이전 요청의 전달을 멈추고 클립보드를 그대로 둡니다. [변경 기록](notes/0.8.3.md) · [개발 계획](docs/ROADMAP.md)
+**0.8.4** · 사용자 추가 AI의 삭제 확인창을 연 뒤 새 답변을 받으면 삭제를 중단해 답변을 보존합니다. [변경 기록](notes/0.8.4.md) · [개발 계획](docs/ROADMAP.md)
 
 **한국어** · [English](README.en.md)
 
@@ -15,7 +15,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.8.3/AIHub-0.8.3.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.8.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.8.4/AIHub-0.8.4.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.8.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -28,6 +28,8 @@
 1. **작업 → AI 협업 순서**에서 프로젝트별 순서를 저장하세요. 같은 요청을 전달하거나 앞선 답변을 모아 다음 AI에 넘길 수 있어요. 각 앱에서 내용을 확인하고 직접 전송합니다.
 2. **답변 나란히 보기**에서 공백을 정리한 뒤 모든 답변에 등장하는 문장은 초록, 나머지는 주황으로 표시합니다. 색은 문구 일치 여부만 나타냅니다.
 3. **보관함 → 프로젝트 요약**은 기본으로 제외됩니다. 편집 후 다시 포함을 선택해야 해요. **복원 지점 → 저장 후 복원**으로 현재 작업을 먼저 보관할 수 있습니다. 최근 10개까지 유지합니다.
+
+   **[0.8.5 검증 중](notes/0.8.5.md)** · 새 복원 지점에는 답변별 판단과 이유가 기기에 저장됩니다. 채택한 답변을 공유하면 채택 이유도 포함되므로 전송 전 미리보기에서 확인하세요.
 4. **PC 또는 다른 앱에 공유**에서 같은 형식의 문서 또는 이미지 묶음을 최대 8개까지 첨부할 수 있습니다. 파일을 길게 눌러 선택하고 개수를 확인하세요. 파일과 글을 모두 받는지는 대상 앱에서 확인하세요. 설정의 분할 화면은 기기가 지원하는 경우에 적용됩니다.
 
 **공유 복귀**　공유한 글은 미리보기 1개와 추가 4개까지 메모리에 대기합니다. 앱을 잠근 상태에서도 인증 후 순서대로 확인할 수 있습니다. 답변을 저장할 때는 프로젝트와 AI를 확인하세요. 보충 초안은 연결 대상을 변경하면 다시 포함 승인을 받아야 합니다.
@@ -137,7 +139,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52651290018)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52660273788)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -177,7 +179,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.8.3.apk
+apksigner verify --print-certs AIHub-0.8.4.apk
 ~~~
 
 </div>
