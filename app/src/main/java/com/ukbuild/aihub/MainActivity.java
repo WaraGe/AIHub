@@ -115,7 +115,16 @@ public class MainActivity extends Activity {
         if(!"com.ukbuild.aihub.OPEN".equals(intent.getAction())||intent.getComponent()==null||
                 !intent.getComponent().equals(new ComponentName(this,MainActivity.class)))return;
         int id=num("quick")-1;
-        if(id>=0&&agents(false).contains(id)&&(!pkg(id).isEmpty()||valid(url(id))))open(id,null);
+        if(id>=0&&agents(false).contains(id)&&(!pkg(id).isEmpty()||valid(url(id)))){
+            String target=pkg(id);
+            if(!target.isEmpty()&&launcher(target)==null&&accepts(target)){
+                // A previously launchable target may now only accept explicit shares.
+                page=0;scroll=null;show();
+                toast(tr("공유 전용 앱입니다. 요청을 작성하고 앱에 공유하세요","Share only. Prepare a request and choose Share text."));
+                return;
+            }
+            open(id,null);
+        }
         else{page=0;scroll=null;show();}
     }
     protected void onSaveInstanceState(Bundle b){save();b.putBoolean("temporaryMode",session!=null);b.putInt("scroll",scroll.getScrollY());b.putInt("page",page);super.onSaveInstanceState(b);}
@@ -1720,18 +1729,23 @@ public class MainActivity extends Activity {
     boolean accepts(String id){
         return registeredReceiver(id,Intent.ACTION_SEND,"text/plain");
     }
+    private boolean usableReceiver(android.content.pm.ActivityInfo activity){
+        return activity!=null&&activity.exported&&activity.permission==null
+            &&activity.packageName!=null&&!activity.packageName.equals(getPackageName());
+    }
     private boolean registeredReceiver(String id,String action,String mime){
         if(id.isEmpty()||id.equals(getPackageName()))return false;
         try{
             for(android.content.pm.ResolveInfo r:getPackageManager().queryIntentActivities(new Intent(action).setType(mime).setPackage(id),PackageManager.MATCH_DEFAULT_ONLY))
-                if(r.activityInfo!=null&&r.activityInfo.exported&&id.equals(r.activityInfo.packageName)&&r.activityInfo.permission==null)return true;
+                if(usableReceiver(r.activityInfo)&&id.equals(r.activityInfo.packageName))return true;
         }catch(RuntimeException ignored){}
         return false;
     }
     String destination(int i){
         String id=pkg(i);
         if(id.isEmpty())return valid(url(i))?Uri.parse(url(i)).getHost():tr("미연결","Unlinked");
-        return launcher(id)==null?tr("앱 확인 필요","Check app"):installedName(id)+" · "+(accepts(id)?tr("공유 지원","Text share"):tr("복사 후 열기","Copy & open"));
+        if(launcher(id)==null)return accepts(id)?installedName(id)+" · "+tr("공유 전용","Share only"):tr("앱 확인 필요","Check app");
+        return installedName(id)+" · "+(accepts(id)?tr("공유 지원","Text share"):tr("복사 후 열기","Copy & open"));
     }
     void selectApp(int index){
         Intent category=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -1741,11 +1755,19 @@ public class MainActivity extends Activity {
             String id=r.activityInfo.packageName;
             if(!id.equals(getPackageName()))found.put(id,r.loadLabel(getPackageManager()).toString());
         }
+        Set<String> receivers=new HashSet<>(),launchable=new HashSet<>(found.keySet());
+        for(android.content.pm.ResolveInfo match:getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_SEND).setType("text/plain"),PackageManager.MATCH_DEFAULT_ONLY)){
+            if(!usableReceiver(match.activityInfo))continue;
+            String id=match.activityInfo.packageName;
+            receivers.add(id);
+            if(!found.containsKey(id))found.put(id,installedName(id));
+        }
         ArrayList<String> ids=new ArrayList<>(found.keySet());
         Collections.sort(ids,(x,y)->found.get(x).compareToIgnoreCase(found.get(y)));
-        if(ids.isEmpty()){toast(tr("실행 가능한 앱이 없습니다","No launchable apps"));return;}
+        if(ids.isEmpty()){toast(tr("연결할 앱이 없습니다","No available apps"));return;}
         String[] labels=new String[ids.size()];
-        for(int i=0;i<labels.length;i++)labels[i]=found.get(ids.get(i))+"\n"+ids.get(i);
+        for(int i=0;i<labels.length;i++)labels[i]=found.get(ids.get(i))+(launchable.contains(ids.get(i))?"":tr(" · 공유 전용"," · Share only"))+"\n"+ids.get(i);
         LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(1);
         EditText search=new EditText(this);search.setSingleLine(true);
         search.setHint(tr("앱 이름 또는 패키지 검색","Search app or package"));
@@ -1764,9 +1786,6 @@ public class MainActivity extends Activity {
             }
         };
         list.setAdapter(adapter);
-        Set<String> receivers=new HashSet<>();
-        for(android.content.pm.ResolveInfo match:getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_SEND).setType("text/plain"),0))
-            if(match.activityInfo!=null&&match.activityInfo.exported)receivers.add(match.activityInfo.packageName);
         AlertDialog picker=dialog(tr("설치된 앱 선택","Select installed app")).setView(wrapper).setNegativeButton(tr("취소","Cancel"),null).create();
         Runnable filter=()->{
             filtered.clear();visible.clear();
@@ -1791,8 +1810,9 @@ public class MainActivity extends Activity {
             if(position<0||position>=filtered.size())return;
             String id=filtered.get(position);picker.dismiss();
 
-            if(launcher(id)==null){toast(tr("앱을 실행할 수 없습니다","App unavailable"));return;}
-            display(dialog(found.get(id)).setMessage(id+"\n\n"+(accepts(id)?tr("텍스트 공유 또는 복사 후 열기","Share text or copy and open"):tr("복사 후 열기만 지원","Copy and open only")))
+            boolean canOpen=launcher(id)!=null,canShare=accepts(id);
+            if(!canOpen&&!canShare){toast(tr("앱을 실행할 수 없습니다","App unavailable"));return;}
+            display(dialog(found.get(id)).setMessage(id+"\n\n"+(!canOpen?tr("공유 전용 · 바로 열기 불가","Share only · cannot launch directly"):canShare?tr("텍스트 공유 또는 복사 후 열기","Share text or copy and open"):tr("복사 후 열기만 지원","Copy and open only")))
                 .setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("연결","Connect"),(d,j)->{
                     if(index>=0){updateDestination(index,id,url(index));show();return;}
                     if(agents(false).size()>=40){toast(tr("최대 40개입니다","Maximum 40 services"));return;}
@@ -1813,27 +1833,27 @@ public class MainActivity extends Activity {
     void diagnose(int i){
         String id=pkg(i);
         boolean ready=launcher(id)!=null;
-        boolean share=ready&&accepts(id);
+        boolean share=accepts(id);
         String version="";
-        if(ready)try{
+        if(ready||share)try{
             String value=getPackageManager().getPackageInfo(id,0).versionName;
             if(value!=null&&!value.isEmpty())version=" · "+value;
         }catch(PackageManager.NameNotFoundException|SecurityException ignored){}
         String summary=id+version+"\n\n"+tr("실행 경로","Launch target")+" · "+(ready?installedName(id):tr("찾지 못함","Not found"))+
             "\n"+tr("텍스트 수신","Text receiver")+" · "+(share?tr("등록됨","Registered"):tr("확인되지 않음","Not detected"))+
-            (ready?receiverStatus(id,"PNG","image/png",false)+receiverStatus(id,"JPEG","image/jpeg",false)
+            (ready||share?receiverStatus(id,"PNG","image/png",false)+receiverStatus(id,"JPEG","image/jpeg",false)
                 +receiverStatus(id,"PDF","application/pdf",false)
                 +receiverStatus(id,tr("PNG 여러 개","Multiple PNGs"),"image/png",true)
                 +receiverStatus(id,tr("PDF 여러 개","Multiple PDFs"),"application/pdf",true)
                 +"\n\n"+tr("공유 등록만 조회했습니다. 파일, 설명, 답변의 실제 전달 여부는 앱에서 확인하세요.",
                     "Registration only. Check files, captions and reply sharing in the app."):"")+
-            "\n\n"+(ready?(share?tr("테스트 문장을 공유해 실제 입력 화면을 확인하세요. 수신 앱의 동작은 버전에 따라 다릅니다.","Check which screen accepts the sample in the other app."):
+            "\n\n"+(ready||share?(share?tr("테스트 문장을 공유해 실제 입력 화면을 확인하세요. 수신 앱의 동작은 버전에 따라 다릅니다.","Check which screen accepts the sample in the other app."):
             tr("복사 후 열기로 요청을 직접 붙여넣으세요.","Use copy and open, then paste manually.")):
             tr("설치 여부와 사용자 프로필을 확인하거나 다른 앱을 연결하세요.","Check installation and profile or choose another app."));
         AlertDialog.Builder builder=dialog(name(i)+tr(" 연결 진단"," connection check")).setMessage(summary)
             .setNegativeButton(tr("닫기","Close"),null);
-        if(ready){
-            builder.setPositiveButton(tr("앱 열기","Open app"),(d,n)->openNative(i,null));
+        if(ready||share){
+            if(ready)builder.setPositiveButton(tr("앱 열기","Open app"),(d,n)->openNative(i,null));
             builder.setNeutralButton(tr("테스트 문장","Test text"),(d,n)->openNative(i,tr("AIHub 연결 테스트","AIHub connection test"),true));
         }else builder.setPositiveButton(tr("앱 선택","Choose app"),(d,n)->selectApp(i));
         display(builder.create());
@@ -1892,7 +1912,12 @@ public class MainActivity extends Activity {
     void openNative(int i,String text,boolean test,java.util.function.BooleanSupplier stillCurrent){
         String id=pkg(i);
         Intent launch=launcher(id);
-        if(launch==null){
+        boolean supported=accepts(id);
+        if(launch==null&&supported&&text==null){
+            toast(tr("공유 전용 앱입니다. 요청을 작성하고 앱에 공유하세요","Share only. Prepare a request and choose Share text."));
+            return;
+        }
+        if(launch==null&&!supported){
             display(dialog(name(i)).setMessage(id+"\n"+tr("앱을 찾지 못했습니다. 설치 상태와 사용자 프로필을 확인하세요.","App not found. Check installation and profile."))
                 .setPositiveButton(tr("연결 설정","Connection settings"),(d,j)->appSettings(i)).setNegativeButton(tr("취소","Cancel"),null).create());
             return;
@@ -1902,19 +1927,19 @@ public class MainActivity extends Activity {
             return;
         }
         if(text.length()>60000){toast(tr("요청을 6만 자 이내로 줄여주세요","Limit to 60,000 characters"));return;}
-        boolean supported=accepts(id);
         AlertDialog.Builder b=dialog(name(i)+" → "+installedName(id)).setMessage(id+"\n"+
             (supported?tr("공유하면 아래 내용이 이 앱에 전달됩니다.","Sharing sends the following text to this app."):
             tr("텍스트 공유를 받지 않는 앱입니다. 열린 앱에서 직접 붙여넣으세요.","Paste manually in the app after it opens."))+"\n\n"+text)
-            .setNegativeButton(tr("취소","Cancel"),null)
-            .setPositiveButton(tr("복사 후 열기","Copy & open"),(d,j)->{
+            .setNegativeButton(tr("취소","Cancel"),null);
+        if(launch!=null)b.setPositiveButton(tr("복사 후 열기","Copy & open"),(d,j)->{
                 if(!stillCurrent.getAsBoolean())return;
                 copyAndLaunch(i,text,launch,test);
             });
         if(supported)b.setNeutralButton(tr("앱에 공유","Share text"),(d,j)->{
             if(!stillCurrent.getAsBoolean())return;
             try{launchAI(outbound(id).putExtra(Intent.EXTRA_TEXT,text));if(!test)rememberTarget(i);}
-            catch(RuntimeException ex){toast(tr("공유 실패 · 복사 후 열기를 사용하세요","Sharing failed. Try copy and open."));}
+            catch(RuntimeException ex){toast(launch==null?tr("공유 실패 · 연결 설정을 확인하세요","Sharing failed. Check connection settings."):
+                tr("공유 실패 · 복사 후 열기를 사용하세요","Sharing failed. Try copy and open."));}
         });
         display(b.create());
     }
@@ -2862,7 +2887,13 @@ public class MainActivity extends Activity {
         button(tr("글꼴","Font")+"   ·   "+fonts[num("font")],()->choose(tr("글꼴","Font"),fonts,i->{number("font",i);show();}));
         button(tr("위젯 · 빠른 실행","Widget · Quick Settings")+"   ·   "+(num("quick")==0?"AIHub":name(num("quick")-1)),()->choose(tr("바로 열기","Open"),new String[]{"AIHub",tr("AI 지정","Select AI")},j->{
             if(j==0){number("quick",0);show();}
-            else pick(false,i->{if(pkg(i).isEmpty()?valid(url(i)):launcher(pkg(i))!=null){number("quick",i+1);show();}else toast(tr("주소를 먼저 등록하세요","Set address first"));});
+            else pick(false,i->{
+                String id=pkg(i);
+                if(id.isEmpty()?valid(url(i)):launcher(id)!=null){number("quick",i+1);show();}
+                else if(id.isEmpty())toast(tr("주소를 먼저 등록하세요","Set address first"));
+                else if(accepts(id))toast(tr("공유 전용 앱은 바로 열 수 없습니다","Share-only apps cannot open directly"));
+                else toast(tr("앱 연결을 확인하세요","Check the app connection"));
+            });
         }));
         button(tr("홈 화면 위젯 추가","Add widget"),()->{
             android.appwidget.AppWidgetManager manager=getSystemService(android.appwidget.AppWidgetManager.class);

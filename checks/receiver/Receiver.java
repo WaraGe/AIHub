@@ -108,6 +108,22 @@ public class Receiver extends Activity {
                 finish();
             });
         }
+        if(getIntent().getBooleanExtra("shareOnly",false)){
+            setLauncher(false);
+            finish();
+            return;
+        }
+        if("AIHub 연결 테스트".equals(message)){
+            button.setText("Sample received");
+            button.setOnClickListener(v->{setLauncher(true);finish();});
+        }
         setContentView(button);
+    }
+    private void setLauncher(boolean enabled){
+        getPackageManager().setComponentEnabledSetting(
+            new android.content.ComponentName(this,getPackageName()+".Launch"),
+            enabled?android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT:
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP);
     }
 }
