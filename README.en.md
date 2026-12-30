@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**0.8.9** · Deleting a project detaches pending document reads so a new project with the same name cannot receive the old file. [Release notes](notes/0.8.9.md) · [Roadmap](docs/ROADMAP.md)
+**0.9.0** · If the browser or app fails to open, the previous reply target stays selected. AIHub tells you when the request was copied before launch failed. [Release notes](notes/0.9.0.md) · [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.8.9/AIHub-0.8.9.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.8.9-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.9.0/AIHub-0.9.0.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.9.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -104,7 +104,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.8.9](https://github.com/WaraGe/AIHub/actions/runs/52699119179)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.9.0](https://github.com/WaraGe/AIHub/actions/runs/52708096381)
 
 <a id="looks"></a>
 
@@ -133,7 +133,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.8.9.apk
+apksigner verify --print-certs AIHub-0.9.0.apk
 ~~~
 
 </div>

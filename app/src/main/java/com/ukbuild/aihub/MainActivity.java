@@ -656,6 +656,20 @@ public class MainActivity extends Activity {
             return false;
         };
     }
+    private String supplementChanges(org.json.JSONObject data) throws org.json.JSONException {
+        if(locked||session!=null||!data.has("supplements"))return "";
+        if(data.has("decisionProject")&&!project().equals(data.optString("decisionProject","")))return "";
+        org.json.JSONObject saved=data.getJSONObject("supplements");
+        StringBuilder details=new StringBuilder();
+        for(int id:agents(false)){
+            String current=local("extraDraft"+id),next=saved.optString(String.valueOf(id),"");
+            if(current.isEmpty()&&next.isEmpty())continue;
+            String effect=current.equals(next)?tr("유지","Keep"):
+                next.isEmpty()?tr("삭제","Remove"):current.isEmpty()?tr("추가","Add"):tr("교체","Replace");
+            details.append("\n").append(name(id)).append(" · ").append(effect);
+        }
+        return details.length()==0?"":tr("보충 초안 · 복원 후 요청에 자동 포함되지 않습니다","Supplemental drafts · excluded from requests after restore")+details;
+    }
     void checkpoints(){
         ArrayList<String> entries=new ArrayList<>(),titles=new ArrayList<>();
         for(int n=0;n<10;n++){
@@ -687,12 +701,14 @@ public class MainActivity extends Activity {
                 ScrollView preview=new ScrollView(this);
                 LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
 
+                String effects=supplementChanges(data);
+                if(!effects.isEmpty())panel.addView(label(effects,15));
                 panel.addView(label(view.toString(),16));
                 preview.addView(panel);
                 java.util.function.BooleanSupplier unchanged=restoreGuard();
                 AlertDialog checkpoint=dialog(titles.get(i)).setView(preview)
                     .setPositiveButton(tr("복원","Restore"),(a,b)->display(dialog(tr("현재 초안, AI 구성과 답변을 교체할까요?","Replace draft, AI selection and replies?"))
-                        .setMessage(tr("저장 후 복원은 현재 작업을 복원 지점에 남깁니다. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 협업 순서, 답변 판단과 이유도 저장됩니다. 판단이 없는 답변은 미검토로 돌아갑니다.","New checkpoints keep AI order, decisions and reasons. Replies without saved decisions become unreviewed. Only the latest ten checkpoints are kept."))
+                        .setMessage(tr("보충 초안 변경 내역을 확인하세요. 현재 내용을 남기려면 저장 후 복원을 선택하세요. 10개를 넘으면 가장 오래된 지점이 삭제됩니다. 새 지점에는 협업 순서, 답변 판단과 이유도 저장됩니다. 판단이 없는 답변은 미검토로 돌아갑니다.","Choose Save first to keep current drafts, including supplements. New checkpoints keep AI order, decisions and reasons. Replies without saved decisions become unreviewed. Only the latest ten checkpoints are kept."))
                         .setNeutralButton(tr("저장 후 복원","Save first"),(c,w)->{
                             try{
                                 if(!unchanged.getAsBoolean())return;
