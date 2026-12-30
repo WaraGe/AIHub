@@ -4,7 +4,7 @@ cd checks/receiver
 sdk="$ANDROID_HOME/platforms/android-35/android.jar"
 tools="$ANDROID_HOME/build-tools/35.0.0"
 mkdir -p classes out
-javac -source 8 -target 8 -cp "$sdk" -d classes Receiver.java
+javac -source 8 -target 8 -cp "$sdk" -d classes Receiver.java PasteCheck.java
 "$tools/d8" --min-api 28 --lib "$sdk" --output out classes/com/ukbuild/testreceiver/*.class
 "$tools/aapt2" link -I "$sdk" --manifest AndroidManifest.xml -o out/test.apk
 cd out

@@ -1040,13 +1040,14 @@ try:
     click("ChatGPT · 채택",False)
     shell("input","keyevent","4")
     print("PASS unchanged indented reply retains acceptance",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","blankCopy","true")
+    # A launcher task from an earlier handoff can still be underneath the receiver.
+    shell("am","start","-W","-f","0x18000000","-n","com.ukbuild.testreceiver/.Receiver","--ez","blankCopy","true")
     click("Copy whitespace")
     click("ChatGPT 답변 편집")
     click("ChatGPT40.",False)
-    shell("input","keycombination","113","29")
-    shell("input","keyevent","279")
-    time.sleep(.5)
+    result=shell("am","instrument","-w","com.ukbuild.testreceiver/.PasteCheck")
+    assert "whitespace=verified" in result,result
+    print("PASS focused editor selection and exact whitespace paste",flush=True)
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
     click("저장")
     click("취소",False)

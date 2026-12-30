@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ukbuild.testreceiver">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+    <instrumentation android:name=".PasteCheck" android:targetPackage="com.ukbuild.testreceiver"/>
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="00 Share Receiver">
         <activity android:name=".Receiver" android:exported="true">
             <intent-filter>
