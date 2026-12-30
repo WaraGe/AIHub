@@ -647,16 +647,19 @@ public class MainActivity extends Activity {
         String origin=project();
         Map<String,String> before=new HashMap<>();
         before.put("draft",local("draft"));
+        before.put("task",local("task"));
+        before.put("mode",local("mode"));
+        List<Integer> chosen=agents(true);
         before.put("route",local("route"));
         List<Integer> services=new ArrayList<>(agents(false));
         for(int id:services){
-            for(String prefix:new String[]{"answer","verdict","extraDraft","useExtra"}){
+            for(String prefix:new String[]{"role","answer","verdict","extraDraft","useExtra"}){
                 String field=prefix+id;
                 before.put(field,local(field));
             }
         }
         return ()->{
-            if(!locked&&session==null&&origin.equals(project())&&services.equals(agents(false))){
+            if(!locked&&session==null&&origin.equals(project())&&services.equals(agents(false))&&chosen.equals(agents(true))){
                 boolean same=true;
                 for(Map.Entry<String,String> item:before.entrySet()){
                     if(!item.getValue().equals(local(item.getKey()))){same=false;break;}
@@ -2221,6 +2224,31 @@ public class MainActivity extends Activity {
             page=0;scroll=null;show();
         }catch(org.json.JSONException e){toast(tr("저장한 요청을 읽을 수 없어요","Unable to load prompt"));}
     }
+    private boolean hasReplyDecisions(){
+        for(int id:agents(false)){
+            if(!checkpointDecision(local("answer"+id),local("verdict"+id)).isEmpty())return true;
+        }
+        return false;
+    }
+    private void restoreArchive(String entry,java.util.function.BooleanSupplier unchanged,boolean saveFirst){
+        if(locked||session!=null||!unchanged.getAsBoolean())return;
+        if(saveFirst){
+            try{
+                String data=checkpointData();
+                if(data==null)return;
+                ArrayList<String> entries=new ArrayList<>();
+                entries.add(tr("교체 전 · ","Before restore · ")+java.text.DateFormat.getDateTimeInstance().format(new Date())+"\n"+data);
+                for(int i=0;i<10&&entries.size()<10;i++){
+                    String saved=local("point"+i);
+                    if(!saved.isEmpty())entries.add(saved);
+                }
+                savePoints(entries);
+            }catch(org.json.JSONException ex){
+                toast(tr("저장 실패 · 복원 중단","Save failed. Restore cancelled."));return;
+            }
+        }
+        restore(entry,false);
+    }
     void archive(String group,String title){
         root.addView(heading(title,20));
         String k=key(group);
@@ -2233,7 +2261,14 @@ public class MainActivity extends Activity {
                 java.util.function.BooleanSupplier unchanged=restoreGuard();
                 choose(caption,new String[]{tr("현재 초안과 AI 구성 교체","Replace draft and services"),tr("삭제","Delete")},j->{
                     if(j==0){
-                        if(unchanged.getAsBoolean())restore(entry);
+                        if(!unchanged.getAsBoolean())return;
+                        if(!hasReplyDecisions()){restore(entry);return;}
+                        display(dialog(tr("현재 답변 판단을 초기화할까요?","Reset current reply decisions?"))
+                            .setMessage(tr("답변 본문은 남지만 판단과 이유는 지워집니다. 저장 후 교체하면 현재 초안과 답변, 판단을 복원 지점에 남깁니다. 최근 10개만 유지합니다.",
+                                "Reply text stays, but decisions and reasons are cleared. Save first keeps the draft, replies and decisions in a checkpoint. Only the latest ten are kept."))
+                            .setPositiveButton(tr("저장 후 교체","Save first"),(d,w)->restoreArchive(entry,unchanged,true))
+                            .setNeutralButton(tr("교체","Replace"),(d,w)->restoreArchive(entry,unchanged,false))
+                            .setNegativeButton(tr("취소","Cancel"),null).create());
                     }else confirm(tr("선택한 항목 삭제","Delete item"),()->p.edit().remove(field).apply());
                 });
             });

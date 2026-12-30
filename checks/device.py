@@ -24,7 +24,7 @@ def click(text,tap=True):
             label=node.get("text","")
             if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","Append","Undo","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
-                if tap and text in ("프로젝트 삭제","ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
+                if tap and text in ("요청과 AI 구성 저장","Archive96","프로젝트 삭제","ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)
                     if nav is not None:
                         top=int(re.findall(r"\d+",nav.get("bounds"))[1])
@@ -35,6 +35,8 @@ def click(text,tap=True):
                 print("PASS",text,flush=True)
                 return
         else:
+            if text in ("요청과 AI 구성 저장","Archive96"):
+                shell("input","swipe","970","1320","970","920","520")
             if text=="프로젝트 삭제" and any(n.get("text")=="복원 지점" for n in tree.iter("node")):
                 shell("input","swipe","970","1350","970","950","450")
     raise AssertionError(text)
@@ -961,6 +963,34 @@ try:
     click("00 Share Receiver")
     click("Accepted reply only")
     print("PASS cancelled share keeps decisions and receiver gets exact accepted reply",flush=True)
+    click("작업")
+    click("요청과 AI 구성 저장")
+    click("즐겨찾기 이름",False)
+    field=next(n for n in ET.parse(output/"last.xml").iter("node") if n.get("class")=="android.widget.EditText")
+    x,y,r,b=map(int,re.findall(r"\d+",field.get("bounds")))
+    shell("input","tap",(x+r)//2,(y+b)//2)
+    time.sleep(.7)
+    shell("input","text","Archive96")
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("저장")
+    click("보관함")
+    click("Archive96")
+    click("현재 초안과 AI 구성 교체")
+    click("현재 답변 판단을 초기화할까요?",False)
+    click("저장 후 교체")
+    click("OtherDraft25",False)
+    shell("input","swipe","1000","1420","1000","810","550")
+    click("답변 판단")
+    click("ChatGPT · 미검토",False)
+    click("Gemini · 미검토",False)
+    shell("input","keyevent","4")
+    click("보관함")
+    click("복원 지점")
+    click("교체 전 · ")
+    click("복원")
+    click("교체")
+    click("OtherDraft25",False)
+    print("PASS archive clears prior decisions with recoverable checkpoint",flush=True)
     click("보관함")
     click("복원 지점")
     click("현재 초안과 답변 저장")
