@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · verify selection and paste before testing whitespace rejection
+# Last device recheck · focus the reply across windows and dismiss validation with Back

@@ -38,6 +38,18 @@ def click(text,tap=True):
             if text=="프로젝트 삭제" and any(n.get("text")=="복원 지점" for n in tree.iter("node")):
                 shell("input","swipe","970","1350","970","950","450")
     raise AssertionError(text)
+def focus_reply_editor():
+    click("ChatGPT40.",False)
+    fields=[n for n in ET.parse(output/"last.xml").iter("node")
+            if n.get("package")==pkg and n.get("class")=="android.widget.EditText"
+            and "ChatGPT40." in n.get("text","")]
+    assert len(fields)==1,"Expected one ChatGPT reply editor"
+    field=fields[0]
+    if field.get("focused")!="true":
+        x,y,r,b=map(int,re.findall(r"\d+",field.get("bounds")))
+        shell("input","tap",(x+r)//2,(y+b)//2)
+        time.sleep(.6)
+
 def secure_windows(dump, minimum):
     windows=re.split(r"(?m)^\s*Window #\d+ ",dump)[1:]
     visible=[w for w in windows if re.search(r"\bpackage="+re.escape(pkg)+r"(?=\s|$)",w) and "isOnScreen=true" in w]
@@ -1044,7 +1056,7 @@ try:
     shell("am","start","-W","-f","0x18000000","-n","com.ukbuild.testreceiver/.Receiver","--ez","blankCopy","true")
     click("Copy whitespace")
     click("ChatGPT 답변 편집")
-    click("ChatGPT40.",False)
+    focus_reply_editor()
     result=shell("am","instrument","-w","com.ukbuild.testreceiver/.PasteCheck")
     assert "whitespace=verified" in result,result
     print("PASS focused editor selection and exact whitespace paste",flush=True)
@@ -1053,7 +1065,8 @@ try:
     click("취소",False)
     editors=[n.get("text","") for n in ET.parse(output/"last.xml").iter("node") if n.get("class")=="android.widget.EditText"]
     assert "\u3000\u00a0" in editors
-    click("취소")
+    # setError covers Cancel on API 33. Back dismisses the dialog without a hit test.
+    shell("input","keyevent","4")
     click("답변 판단")
     click("ChatGPT · 채택",False)
     shell("input","keyevent","4")
