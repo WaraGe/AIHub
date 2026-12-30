@@ -270,11 +270,16 @@ public class MainActivity extends Activity {
                 return;
             }
             CharSequence raw=intent.getCharSequenceExtra(selection?Intent.EXTRA_PROCESS_TEXT:Intent.EXTRA_TEXT);
-            if(missingShareText(raw)&&"text/html".equals(type)){
+            // Some senders label rich text as plain and leave the text copy blank.
+            // Preserve a populated clip and never substitute unrelated HTML for a selection.
+            if(missingShareText(raw)&&!selection&&("text/html".equals(type)
+                    ||intent.getClipData()==null
+                    ||(intent.getClipData().getItemCount()==1
+                        &&missingShareText(intent.getClipData().getItemAt(0).getText())))){
                 String html=intent.getStringExtra(Intent.EXTRA_HTML_TEXT);
                 if(html!=null&&html.length()<=50000)raw=android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_COMPACT);
             }
-            if(missingShareText(raw)&&intent.getClipData()!=null){receiveClip(intent.getClipData());return;}
+            if(!selection&&missingShareText(raw)&&intent.getClipData()!=null){receiveClip(intent.getClipData());return;}
             importText(raw);
         }catch(RuntimeException ex){toast(tr("공유 내용을 읽을 수 없습니다","Unable to read shared text"));}
     }
@@ -1014,23 +1019,21 @@ public class MainActivity extends Activity {
         flags.putBoolean("android.content.extra.IS_SENSITIVE",true);
         flags.putString("com.ukbuild.aihub.owner",token);
         clip.getDescription().setExtras(flags);
+        ownToken=null;ownTimestamp=0;
+        ClipboardManager manager=getSystemService(ClipboardManager.class);
+        manager.setPrimaryClip(clip);
+        // A failed metadata read does not undo the write. Leave deletion disabled.
         try{
-            ClipboardManager manager=getSystemService(ClipboardManager.class);
-            ownToken=null;ownTimestamp=0;
-            manager.setPrimaryClip(clip);
-            // A later pasteboard write can reuse all of our ClipDescription extras.
-            try{
-                ClipDescription stored=manager.getPrimaryClipDescription();
-                if(stored!=null&&stored.getTimestamp()>0&&stored.getExtras()!=null&&
-                    token.equals(stored.getExtras().getString("com.ukbuild.aihub.owner"))){
-                    ownTimestamp=stored.getTimestamp();ownToken=token;
-                }
-            }catch(SecurityException ignored){ /* Copy succeeded, ownership unknown. */ }
-        }catch(SecurityException ex){ownToken=null;throw ex;}
+            ClipDescription stored=manager.getPrimaryClipDescription();
+            if(stored!=null&&stored.getTimestamp()>0&&stored.getExtras()!=null&&
+                token.equals(stored.getExtras().getString("com.ukbuild.aihub.owner"))){
+                ownTimestamp=stored.getTimestamp();ownToken=token;
+            }
+        }catch(RuntimeException ignored){ /* Ownership unknown. */ }
     }
     void clearOwnClipboard(){
-        ClipboardManager manager=getSystemService(ClipboardManager.class);
         try{
+            ClipboardManager manager=getSystemService(ClipboardManager.class);
             ClipDescription description=manager.getPrimaryClipDescription();
             if(ownToken==null||ownTimestamp<=0||description==null||description.getTimestamp()!=ownTimestamp||description.getExtras()==null||
                 !ownToken.equals(description.getExtras().getString("com.ukbuild.aihub.owner"))){
@@ -1038,7 +1041,10 @@ public class MainActivity extends Activity {
             }
             manager.clearPrimaryClip();ownToken=null;ownTimestamp=0;
             toast(tr("AIHub 복사 내용 삭제됨","AIHub clipboard cleared"));
-        }catch(SecurityException ex){toast(tr("클립보드를 확인할 수 없습니다","Cannot check clipboard"));}
+        }catch(RuntimeException ex){
+            ownToken=null;ownTimestamp=0;
+            toast(tr("클립보드 삭제를 확인하지 못했습니다","Could not confirm clipboard deletion"));
+        }
     }
     ArrayList<Integer> route(){
         ArrayList<Integer> result=new ArrayList<>();
@@ -1122,7 +1128,7 @@ public class MainActivity extends Activity {
     void copyOnly(int id){
         String s=request(id);
         if(s.length()>60000){toast(tr("요청을 줄여주세요","Shorten the request"));return;}
-        try{writeClipboard(s);}catch(SecurityException ex){toast(tr("복사 실패","Copy failed"));return;}
+        try{writeClipboard(s);}catch(RuntimeException ex){toast(tr("복사 실패","Copy failed"));return;}
         rememberTarget(id);toast(tr("요청을 복사했습니다","Request copied"));
     }
     private static final class ProjectExport {
@@ -2335,8 +2341,9 @@ public class MainActivity extends Activity {
                 shareChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text));
                 return;
             }
-            try{writeClipboard(text);toast(tr("채택한 답변을 복사했습니다","Accepted replies copied"));}
-            catch(SecurityException e){toast(tr("복사 실패","Copy failed"));}
+            try{writeClipboard(text);}
+            catch(RuntimeException e){toast(tr("복사 실패","Copy failed"));return;}
+            toast(tr("채택한 답변을 복사했습니다","Accepted replies copied"));
         };
         display(dialog(tr("채택한 답변 · ","Accepted replies · ")+displayProject()).setMessage(text)
             .setNegativeButton(tr("닫기","Close"),null)
@@ -2745,8 +2752,9 @@ public class MainActivity extends Activity {
                     .setMessage(send.getType()+"\n\n"+tr("선택할 앱에 파일 읽기 권한을 줍니다. 일부 앱은 글이나 파일만 받을 수 있어요.","The chosen app can read the file. Some apps accept only text or the file.")+"\n\n"+text)
                     .setNeutralButton(tr("요청 복사 후 공유","Copy then share"),(dlg,n)->{
                         if(!currentRequest(service,text,owner,null))return;
-                        try{writeClipboard(text);shareChooser(send);}
-                        catch(SecurityException blocked){toast(tr("복사하지 못해 공유를 중단했습니다","Sharing cancelled because copying failed"));}
+                        try{writeClipboard(text);}
+                        catch(RuntimeException blocked){toast(tr("복사하지 못해 공유를 중단했습니다","Sharing cancelled because copying failed"));return;}
+                        shareChooser(send);
                     })
                     .setPositiveButton(tr("공유 대상 선택","Choose destination"),(dlg,n)->{
                         if(currentRequest(service,text,owner,null))shareChooser(send);

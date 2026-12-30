@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**0.9.3** · Set required lines per project in the archive. Before copying or sharing a request, restore selected missing lines to the common draft. Temporary sessions are excluded. [Release notes](notes/0.9.3.md) · [Roadmap](docs/ROADMAP.md)
+**0.9.4** · Saving only whitespace keeps the original reply and its verdict. Check required project lines before sharing review requests. [Release notes](notes/0.9.4.md) · [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.9.3/AIHub-0.9.3.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.9.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.9.4/AIHub-0.9.4.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.9.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -104,7 +104,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.9.3](https://github.com/WaraGe/AIHub/actions/runs/52735939505)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.9.4](https://github.com/WaraGe/AIHub/actions/runs/52766423090)
 
 <a id="looks"></a>
 
@@ -133,7 +133,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.9.3.apk
+apksigner verify --print-certs AIHub-0.9.4.apk
 ~~~
 
 </div>
