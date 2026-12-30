@@ -274,7 +274,14 @@ public class MainActivity extends Activity {
         }catch(RuntimeException ex){toast(tr("공유 내용을 읽을 수 없습니다","Unable to read shared text"));}
     }
     private static boolean missingShareText(CharSequence value){
-        return value==null||(value.length()<=50000&&value.toString().trim().isEmpty());
+        if(value==null)return true;
+        // Keep oversized inputs on the rejection path, even if they start with whitespace.
+        if(value.length()>50000)return false;
+        for(int i=0;i<value.length();i++){
+            char c=value.charAt(i);
+            if(c>' '&&!Character.isWhitespace(c)&&!Character.isSpaceChar(c))return false;
+        }
+        return true;
     }
     private void receiveBatch(List<CharSequence> values,ClipData clip){
         if(values==null||values.isEmpty()){receiveClip(clip);return;}
@@ -308,7 +315,7 @@ public class MainActivity extends Activity {
         }
         ArrayList<String> checked=new ArrayList<>();
         for(CharSequence item:values){
-            if(item==null||item.length()>50000||item.toString().trim().isEmpty()){
+            if(missingShareText(item)||item.length()>50000){
                 toast(tr("일반 텍스트만 지원합니다. 묶음을 가져오지 않았습니다","Only plain text is supported. Nothing imported."));return;
             }
             checked.add(item.toString());
@@ -321,7 +328,7 @@ public class MainActivity extends Activity {
         else if(!locked)toast(tr("다음 미리보기 대기 · ","Waiting for review · ")+pendingTexts.size());
     }
     void importText(CharSequence raw){
-        if(raw==null||raw.length()>50000||raw.toString().trim().isEmpty()){
+        if(missingShareText(raw)||raw.length()>50000){
             toast(tr("일반 텍스트 1~50,000자만 가져올 수 있어요","Use 1–50,000 characters of text"));return;
         }
         if(locked)waitingShare=null;
@@ -385,7 +392,7 @@ public class MainActivity extends Activity {
                 editor.dismiss();return;
             }
             String edited=field.getText().toString();
-            if(edited.length()>50000||edited.trim().isEmpty()){
+            if(edited.length()>50000||missingShareText(edited)){
                 field.setError(tr("1~50,000자를 입력하세요","Enter 1–50,000 characters"));return;
             }
             incoming=edited;

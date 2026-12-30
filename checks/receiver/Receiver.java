@@ -79,19 +79,20 @@ public class Receiver extends Activity {
             button.setText("Send clip fallback");
             button.setOnClickListener(v->{
                 Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .setPackage("com.ukbuild.aihub").putExtra(Intent.EXTRA_TEXT,"   ");
+                    .setPackage("com.ukbuild.aihub").putExtra(Intent.EXTRA_TEXT,"\u202f");
                 share.setClipData(android.content.ClipData.newPlainText("Reply","ClipReply75"));
                 startActivity(share);
                 finish();
             });
         }
         if(getIntent().getBooleanExtra("partialBatch",false)){
-            button.setText("Send partial batch");
+            boolean mismatch=getIntent().getBooleanExtra("misaligned",false);
+            button.setText(mismatch?"Send conflicting batch":"Send partial batch");
             button.setOnClickListener(v->{
                 java.util.ArrayList<CharSequence> values=new java.util.ArrayList<>();
-                values.add("First78");values.add(" ");
-                android.content.ClipData clip=android.content.ClipData.newPlainText("Replies","First78");
-                clip.addItem(new android.content.ClipData.Item("Second78"));
+                values.add(mismatch?"Rejected86":"First78");values.add("\u00a0\u3000");
+                android.content.ClipData clip=android.content.ClipData.newPlainText("Replies",mismatch?"Conflict86":"First78");
+                clip.addItem(new android.content.ClipData.Item(mismatch?"Hidden86":"Second78"));
                 Intent share=new Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain")
                     .setPackage("com.ukbuild.aihub").putCharSequenceArrayListExtra(Intent.EXTRA_TEXT,values);
                 share.setClipData(clip);

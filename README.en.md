@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**0.8.4** · Removing a custom AI now stops if a new reply arrives while the confirmation is open. [Release notes](notes/0.8.4.md) · [Roadmap](docs/ROADMAP.md)
+**0.8.5** · Checkpoints restore decisions and reasons for each reply. Accepted-only shares omit reasons for excluded replies. [Release notes](notes/0.8.5.md) · [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.8.4/AIHub-0.8.4.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.8.4-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.8.5/AIHub-0.8.5.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-0.8.5-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -27,7 +27,7 @@ AIHub organizes prompts and replies on Android. Assign each service a role and s
 2. **Side by side** marks sentences shared by every answer in green after whitespace normalization. Amber indicates other wording. Colors only compare text.
 3. Project briefs are excluded until confirmed after each edit. Use **Checkpoints → Save first** to keep your current session before restoring another. Up to ten checkpoints are kept.
 
-   **[0.8.5 under test](notes/0.8.5.md)** · New checkpoints store reply decisions and reasons on this device. Sharing accepted replies includes their acceptance reasons. Review the preview before sending.
+   **[Checkpoints and sharing](notes/0.8.5.md)** · New checkpoints store reply decisions and reasons on this device. Sharing accepted replies includes their acceptance reasons. Review the preview before sending.
 4. Long-press to select up to eight documents of the same type or a set of images under **Share with PC or another app**. Check whether the destination accepts both text and files. Split-screen placement depends on device and app support.
 
 **Incoming shares**　One preview and four more messages can wait in memory, including while locked. Check the project and AI before saving. Changing a service destination revokes permission to include its supplement.
@@ -104,7 +104,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.8.4](https://github.com/WaraGe/AIHub/actions/runs/52660273788)
+00 Share Receiver is an emulator test app excluded from the release. [Upgrade test from 0.1.1 to 0.8.5](https://github.com/WaraGe/AIHub/actions/runs/52667707979)
 
 <a id="looks"></a>
 
@@ -133,7 +133,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.8.4.apk
+apksigner verify --print-certs AIHub-0.8.5.apk
 ~~~
 
 </div>
