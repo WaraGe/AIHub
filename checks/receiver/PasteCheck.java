@@ -46,6 +46,13 @@ public final class PasteCheck extends Instrumentation {
                 if (reply(focused)) { edit=focused; break; }
                 AccessibilityNodeInfo root=ui.getRootInActiveWindow();
                 edit=find(root);
+                if (edit==null) {
+                    for (android.view.accessibility.AccessibilityWindowInfo window:ui.getWindows()) {
+                        if (window.getType()!=android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                        edit=find(window.getRoot());
+                        if (edit!=null) break;
+                    }
+                }
                 if (edit!=null) break;
                 stage=root==null?"no-root":"editor";
                 SystemClock.sleep(200);
@@ -53,7 +60,7 @@ public final class PasteCheck extends Instrumentation {
             if (edit==null) return;
             if ("range".equals(mode)) {
                 // Observe without focusing or changing selection after recreation.
-                stage="range";
+                stage="range-"+edit.getTextSelectionStart()+"-"+edit.getTextSelectionEnd();
                 if (edit.refresh() && reply(edit) && edit.getTextSelectionStart()==2
                         && edit.getTextSelectionEnd()==7) stage="verified";
                 return;

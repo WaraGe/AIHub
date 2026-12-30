@@ -1209,7 +1209,8 @@ try:
     shell("input","keyevent","4")
     print("PASS whitespace-only paste preserves reply and decision",flush=True)
     click("ChatGPT 답변 편집")
-    focus_reply_editor()
+    # Let instrumentation request focus. A coordinate tap can open the selection toolbar.
+    click("ChatGPT40.",False)
     result=shell("am","instrument","-w","-e","mode","draft","com.ukbuild.testreceiver/.PasteCheck")
     assert "draft=verified" in result,result
     click("Unsaved99",False)

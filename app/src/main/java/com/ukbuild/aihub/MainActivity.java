@@ -232,7 +232,14 @@ public class MainActivity extends Activity {
             .setPositiveButton(useLock()?tr("잠금 끄기","Disable lock"):tr("잠금 켜기","Enable lock"),(d,i)->authenticate(true))
             .setNegativeButton(tr("취소","Cancel"),null).create());
     }
-    protected void onPause(){save();super.onPause();}
+    @Override protected void onPause(){
+        if(editingReply!=null)editingReply.rememberRange();
+        save();super.onPause();
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(editingReply!=null&&editingReply.hasWindowFocus())editingReply.leaving=null;
+    }
     String incoming;
     final ArrayDeque<String> pendingTexts=new ArrayDeque<>();
     String displayProject(){if(session!=null)return tr("임시 작업","Temporary");return project().equals("기본")?tr("기본","Default"):project();}
@@ -380,6 +387,35 @@ public class MainActivity extends Activity {
         return owner.equals(lastProject)&&age>=0&&age<1800000L&&agents(false).contains(lastTarget);
     }
     // Never retain the view, spans, or a reference to the old activity.
+    // Floating selection controls can collapse a range as the old window closes.
+    // Keep only the current editor's in-memory range, never its view in Retained.
+    private final class DraftField extends EditText {
+        private PendingEdit leaving,restoring;
+        DraftField(){super(MainActivity.this);}
+        void restoreRange(PendingEdit saved){
+            restoring=saved;
+            requestFocus();
+            if(hasWindowFocus())applyRange();
+        }
+        private void applyRange(){
+            PendingEdit saved=restoring;restoring=null;
+            if(saved!=null&&saved.text.contentEquals(getText()))setSelection(saved.start,saved.end);
+        }
+        void rememberRange(){
+            if(leaving==null&&hasSelection())leaving=new PendingEdit(this);
+        }
+        PendingEdit snapshot(){
+            PendingEdit live=new PendingEdit(this);
+            if(restoring!=null&&restoring.text.equals(live.text))return restoring;
+            return leaving!=null&&leaving.text.equals(live.text)&&live.start==live.end
+                &&live.end==leaving.end?leaving:live;
+        }
+        @Override public void onWindowFocusChanged(boolean focused){
+            if(!focused)rememberRange();
+            super.onWindowFocusChanged(focused);
+            if(focused){leaving=null;applyRange();}
+        }
+    }
     private static final class PendingEdit {
         final String text;
         final int start,end;
@@ -1309,7 +1345,7 @@ public class MainActivity extends Activity {
         edit(title,old,multi,fun,error,preserveSpacing,null);
     }
     void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing,ReplyEdit reply){
-        EditText e=new EditText(this);
+        DraftField e=new DraftField();
         if(session!=null){
             e.setSaveEnabled(false);
             e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -1325,8 +1361,7 @@ public class MainActivity extends Activity {
         }
         display(d);
         if(reply!=null&&reply.pending!=null){
-            e.requestFocus();
-            e.setSelection(reply.pending.start,reply.pending.end);
+            e.restoreRange(reply.pending);
         }
         d.getButton(-1).setOnClickListener(v->{
             String raw=e.getText().toString();
@@ -1384,7 +1419,7 @@ public class MainActivity extends Activity {
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
         state.decision=captureDecision==null?resumeDecision:captureDecision.get();
         state.reply=editingReply!=null&&editingReply.isAttachedToWindow()
-            ?new ReplyEdit(activeReply,new PendingEdit(editingReply)):resumeReply;
+            ?new ReplyEdit(activeReply,editingReply.snapshot()):resumeReply;
         state.queued=new ArrayDeque<>(pendingTexts);
         if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
             ?new PendingEdit(editingShare):resumeEdit;
@@ -2485,7 +2520,7 @@ public class MainActivity extends Activity {
         }
     }
     private ReplyEdit activeReply,resumeReply;
-    private EditText editingReply;
+    private DraftField editingReply;
     private void resumeReplyEditor(){
         if(locked||resumeReply==null)return;
         ReplyEdit reply=resumeReply;resumeReply=null;
