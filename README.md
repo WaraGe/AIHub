@@ -6,7 +6,7 @@
 
 <h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
 
-**0.9.2** · 공유 미리보기 중 창 크기가 바뀌어도 마지막 미리보기를 닫으면 이전 답변 비교 위치와 강조 설정이 복원됩니다. 답변이나 프로젝트가 바뀌면 복원하지 않습니다. [변경 기록](notes/0.9.2.md) · [개발 계획](docs/ROADMAP.md)
+**0.9.3** · 보관함에서 프로젝트별로 유지할 조건을 등록하세요. 요청을 복사하거나 공유하기 전에 공통 초안에서 빠진 문장을 골라 복원할 수 있습니다. 임시 작업은 제외됩니다. [변경 기록](notes/0.9.3.md) · [개발 계획](docs/ROADMAP.md)
 
 **한국어** · [English](README.en.md)
 
@@ -15,7 +15,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.9.2/AIHub-0.9.2.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.9.2-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.9.3/AIHub-0.9.3.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.9.3-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -139,7 +139,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52727578086)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52735939505)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -179,7 +179,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.9.2.apk
+apksigner verify --print-certs AIHub-0.9.3.apk
 ~~~
 
 </div>
