@@ -17,7 +17,7 @@ public final class PasteCheck extends Instrumentation {
     private boolean reply(AccessibilityNodeInfo node) {
         return node != null && "com.ukbuild.aihub".contentEquals(String.valueOf(node.getPackageName()))
                 && "android.widget.EditText".contentEquals(String.valueOf(node.getClassName()))
-                && node.getText() != null && node.getText().toString().contains("ChatGPT40.");
+                && node.getText() != null && ("range".equals(mode) ? "Unsaved99".contentEquals(node.getText()) : node.getText().toString().contains("ChatGPT40."));
     }
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node) {
@@ -51,6 +51,13 @@ public final class PasteCheck extends Instrumentation {
                 SystemClock.sleep(200);
             } while (SystemClock.uptimeMillis()<deadline);
             if (edit==null) return;
+            if ("range".equals(mode)) {
+                // Observe without focusing or changing selection after recreation.
+                stage="range";
+                if (edit.refresh() && reply(edit) && edit.getTextSelectionStart()==2
+                        && edit.getTextSelectionEnd()==7) stage="verified";
+                return;
+            }
             stage="focus";
             if (!edit.isFocused()) edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             SystemClock.sleep(300);
@@ -78,7 +85,16 @@ public final class PasteCheck extends Instrumentation {
             }
             SystemClock.sleep(300);
             stage="content";
-            if (edit.refresh() && expected.equals(String.valueOf(edit.getText()))) stage="verified";
+            if (!edit.refresh() || !expected.equals(String.valueOf(edit.getText()))) return;
+            if ("draft".equals(mode)) {
+                stage="set-range";
+                range.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT,2);
+                range.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,7);
+                if (!edit.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION,range)) return;
+                SystemClock.sleep(250);
+                if (!edit.refresh() || edit.getTextSelectionStart()!=2 || edit.getTextSelectionEnd()!=7) return;
+            }
+            stage="verified";
         } finally {
             result.putString(mode,stage);
             finish("verified".equals(stage)?-1:0,result);

@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
-            incoming=state.preview;resumeEdit=state.edit;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;attachmentService=state.attachmentService;
+            incoming=state.preview;resumeEdit=state.edit;resumeReply=state.reply;resumeDecision=state.decision;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;attachmentService=state.attachmentService;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
             if(b==null)receive(getIntent());
             return;
         }
+        resumeReplyEditor();
+        resumeDecisionEditor();
         if(b==null)receive(getIntent());
         else{
             if(incoming!=null)preview();
@@ -200,6 +202,8 @@ public class MainActivity extends Activity {
         for(AlertDialog d:new ArrayList<>(hiddenByLock))
             if(activeDialogs.contains(d)&&d.getWindow().getDecorView().isAttachedToWindow())d.show();
         hiddenByLock.clear();
+        resumeReplyEditor();
+        resumeDecisionEditor();
         if(resultKind!=0){
             int request=resultKind;resultKind=0;
             Intent data=waitingResult;waitingResult=null;
@@ -1302,6 +1306,9 @@ public class MainActivity extends Activity {
         edit(title,old,multi,fun,null,false);
     }
     void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing){
+        edit(title,old,multi,fun,error,preserveSpacing,null);
+    }
+    void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing,ReplyEdit reply){
         EditText e=new EditText(this);
         if(session!=null){
             e.setSaveEnabled(false);
@@ -1311,7 +1318,17 @@ public class MainActivity extends Activity {
         e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{workspaceLimit(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
         e.setPadding(dp(24),dp(16),dp(24),dp(16));
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
-        display(d);d.getButton(-1).setOnClickListener(v->{
+        if(reply!=null){
+            e.setSaveEnabled(false);
+            editingReply=e;activeReply=reply;
+            d.setOnDismissListener(ignored->{if(editingReply==e){editingReply=null;activeReply=null;}});
+        }
+        display(d);
+        if(reply!=null&&reply.pending!=null){
+            e.requestFocus();
+            e.setSelection(reply.pending.start,reply.pending.end);
+        }
+        d.getButton(-1).setOnClickListener(v->{
             String raw=e.getText().toString();
             String s=preserveSpacing?raw:raw.trim();
             if(missingShareText(s)){e.setError(tr("입력 내용을 확인하세요","Check the input"));return;}
@@ -1346,6 +1363,8 @@ public class MainActivity extends Activity {
     static final class Retained {
         Comparison comparison;
         PendingEdit edit;
+        ReplyEdit reply;
+        DecisionEdit decision;
         FileRead fileRead;
         ProjectExport pendingExport;
         ArrayDeque<String> queued;
@@ -1363,6 +1382,9 @@ public class MainActivity extends Activity {
         state.session=session;state.token=ownToken;state.copiedAt=ownTimestamp;
         state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
+        state.decision=captureDecision==null?resumeDecision:captureDecision.get();
+        state.reply=editingReply!=null&&editingReply.isAttachedToWindow()
+            ?new ReplyEdit(activeReply,new PendingEdit(editingReply)):resumeReply;
         state.queued=new ArrayDeque<>(pendingTexts);
         if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
             ?new PendingEdit(editingShare):resumeEdit;
@@ -2346,40 +2368,69 @@ public class MainActivity extends Activity {
         choose(tr("답변 판단 · ","Reply decisions · ")+displayProject(),labels.toArray(new String[0]),n->{
             if(n==ids.size()){previewDecisions();return;}
             int id=ids.get(n);
-            String answer=local("answer"+id),origin=project();
-            Session original=session;
-            String[] saved=local("verdict"+id).split("\n",2);
-            String[] codes={"accept","hold","exclude",""};
-            LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-            RadioGroup options=new RadioGroup(this);
-            for(int i=0;i<codes.length;i++){
-                RadioButton item=new RadioButton(this);
-                item.setId(View.generateViewId());item.setText(verdictLabel(codes[i]));item.setTextColor(fg);
-                options.addView(item);
-                if(codes[i].equals(saved[0]))options.check(item.getId());
-            }
-            panel.addView(options);
-            EditText note=new EditText(this);
-            note.setSaveEnabled(false);note.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-            note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-            note.setHint(tr("이유 (선택, 200자)","Reason (optional, 200 characters)"));
-            note.setTextColor(fg);note.setHintTextColor(dark?0xffaaaaaa:0xff666666);
-            note.setSingleLine(true);note.setFilters(new android.text.InputFilter[]{workspaceLimit(200)});
-            if(saved.length==2)note.setText(saved[1]);
-            panel.addView(note);
-            panel.addView(label(answer,15));
-            ScrollView container=new ScrollView(this);container.addView(panel);
-            display(dialog(name(id)).setView(container)
-                .setPositiveButton(tr("적용","Apply"),(dlg,which)->{
-                    if(session!=original||!origin.equals(project())||!answer.equals(local("answer"+id))){
-                        toast(tr("답변이 변경되었습니다. 다시 확인하세요","Reply changed. Review it again."));return;
-                    }
-                    int i=options.indexOfChild(options.findViewById(options.getCheckedRadioButtonId()));
-                    if(i<0)return;
-                    local("verdict"+id,codes[i].isEmpty()?"":codes[i]+"\n"+note.getText().toString().trim());
-                    decisions();
-                }).setNegativeButton(tr("취소","Cancel"),null).create());
+            openDecisionEditor(id,null);
         });
+    }
+    private static final class DecisionEdit {
+        final int id,choice;
+        final String answer,origin;
+        final Session owner;
+        final PendingEdit reason;
+        DecisionEdit(int id,String answer,Session owner,String origin,int choice,PendingEdit reason){
+            this.id=id;this.answer=answer;this.owner=owner;this.origin=origin;
+            this.choice=choice;this.reason=reason;
+        }
+    }
+    private DecisionEdit resumeDecision;
+    private java.util.function.Supplier<DecisionEdit> captureDecision;
+    private void resumeDecisionEditor(){
+        if(locked||resumeDecision==null)return;
+        DecisionEdit draft=resumeDecision;resumeDecision=null;
+        if(sameReply(draft.id,draft.answer,draft.owner,draft.origin))openDecisionEditor(draft.id,draft);
+    }
+    private void openDecisionEditor(int id,DecisionEdit restored){
+        String answer=local("answer"+id),origin=project();
+        Session original=session;
+        String[] saved=local("verdict"+id).split("\n",2);
+        String[] codes={"accept","hold","exclude",""};
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
+        RadioGroup options=new RadioGroup(this);
+        for(int i=0;i<codes.length;i++){
+            RadioButton item=new RadioButton(this);
+            item.setId(View.generateViewId());item.setText(verdictLabel(codes[i]));item.setTextColor(fg);
+            options.addView(item);
+            if(restored==null?codes[i].equals(saved[0]):i==restored.choice)options.check(item.getId());
+        }
+        panel.addView(options);
+        EditText note=new EditText(this);
+        note.setSaveEnabled(false);note.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        note.setHint(tr("이유 (선택, 200자)","Reason (optional, 200 characters)"));
+        note.setTextColor(fg);note.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+        note.setSingleLine(true);note.setFilters(new android.text.InputFilter[]{workspaceLimit(200)});
+        if(restored!=null){
+            note.setText(restored.reason.text);
+            note.setSelection(restored.reason.start,restored.reason.end);
+        }else if(saved.length==2)note.setText(saved[1]);
+        panel.addView(note);
+        panel.addView(label(answer,15));
+        ScrollView container=new ScrollView(this);container.addView(panel);
+        AlertDialog editor=dialog(name(id)).setView(container)
+            .setPositiveButton(tr("적용","Apply"),(dlg,which)->{
+                if(!sameReply(id,answer,original,origin))return;
+                int i=options.indexOfChild(options.findViewById(options.getCheckedRadioButtonId()));
+                if(i<0)return;
+                local("verdict"+id,codes[i].isEmpty()?"":codes[i]+"\n"+note.getText().toString().trim());
+                decisions();
+            }).setNegativeButton(tr("취소","Cancel"),null).create();
+        java.util.function.Supplier<DecisionEdit> capture=()->{
+            if(!note.isAttachedToWindow())return null;
+            int choice=options.indexOfChild(options.findViewById(options.getCheckedRadioButtonId()));
+            return new DecisionEdit(id,answer,original,origin,choice,new PendingEdit(note));
+        };
+        captureDecision=capture;
+        editor.setOnDismissListener(d->{if(captureDecision==capture)captureDecision=null;});
+        display(editor);
     }
     private String acceptedText(){
         StringBuilder text=new StringBuilder();
@@ -2419,6 +2470,33 @@ public class MainActivity extends Activity {
             .setNeutralButton(tr("공유","Share"),deliver)
             .setPositiveButton(tr("복사","Copy"),deliver).create());
     }
+    // Never retain a view, a dialog callback or an Activity across window changes.
+    private static final class ReplyEdit {
+        final int id;
+        final String before,origin;
+        final Session owner;
+        final PendingEdit pending;
+        ReplyEdit(int id,String before,Session owner,String origin){
+            this.id=id;this.before=before;this.owner=owner;this.origin=origin;pending=null;
+        }
+        ReplyEdit(ReplyEdit original,PendingEdit pending){
+            id=original.id;before=original.before;owner=original.owner;origin=original.origin;
+            this.pending=pending;
+        }
+    }
+    private ReplyEdit activeReply,resumeReply;
+    private EditText editingReply;
+    private void resumeReplyEditor(){
+        if(locked||resumeReply==null)return;
+        ReplyEdit reply=resumeReply;resumeReply=null;
+        openReplyEditor(reply);
+    }
+    private void openReplyEditor(ReplyEdit reply){
+        if(locked||session!=reply.owner||!reply.origin.equals(project())||!agents(false).contains(reply.id))return;
+        String initial=reply.pending==null?reply.before:reply.pending.text;
+        edit(name(reply.id),initial,true,s->saveEditedReply(reply.id,reply.before,s,reply.owner,reply.origin),
+            tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen."),true,reply);
+    }
     void review(){
         List<Integer> reviewOrder=session==null?route():Collections.emptyList();
         int available=0;
@@ -2435,7 +2513,7 @@ public class MainActivity extends Activity {
             if(!selected(i)&&answer.isEmpty()&&!reviewOrder.contains(i))continue;
             Session editSession=session;
             String editProject=project();
-            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->edit(name(i),answer,true,s->saveEditedReply(i,answer,s,editSession,editProject),tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen."),true));
+            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->openReplyEditor(new ReplyEdit(i,answer,editSession,editProject)));
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();

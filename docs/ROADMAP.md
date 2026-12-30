@@ -32,7 +32,9 @@
 
 [0.9.7](../notes/0.9.7.md)는 [Android 앱 공개 범위](https://developer.android.com/training/package-visibility/declaring)에 따라 실행 아이콘이 없는 텍스트 공유 앱을 찾고 테스트 문장을 전달한다. [검사 기록](https://github.com/WaraGe/AIHub/actions/runs/52839768663)은 에뮬레이터의 테스트 앱 기준이다. Android 13에서는 [인텐트 필터](https://developer.android.com/guide/components/intents-filters)에 맞춰 테스트 수신기를 SEND와 text/plain으로 호출한다. 피클과 Muse의 실제 답변 반환과 홈 화면 위젯 조작은 미검증이다.
 
-다음 후보는 0.9.8의 긴 답변 붙여넣기 중 일부만 저장되는 문제와 0.9.9의 분할 화면 크기 변경 시 답변 본문·선택 범위·판단 이유 보존이다.
+[0.9.8](../notes/0.9.8.md)은 긴 답변을 붙여넣을 때 일부만 저장되는 문제를 수정했다. [Android 13·14·15 검사](https://github.com/WaraGe/AIHub/actions/runs/52848754582)에서 50,001단위를 붙여넣어도 선택한 답변 전체가 유지됐다.
+
+[0.9.9 후보](../notes/0.9.9.md)는 창 크기를 바꿀 때 편집 중인 답변, 선택 범위와 판단 이유를 보존한다. 취소 후 이전 판단 유지와 임시 작업 종료 시 폐기를 검사한다.
 
 기능별로 아래 순서로 검증한다. 재현된 데이터 손실이나 프로젝트 간 혼입을 먼저 수정한다.
 

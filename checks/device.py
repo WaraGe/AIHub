@@ -750,6 +750,23 @@ try:
     click("임시 초안 실행 취소")
     click("PrivateSession26",False)
     assert "TempAppend34" not in (output/"last.xml").read_text()
+    click("ChatGPT 답변 입력")
+    click("저장",False)
+    editor=next(n for n in ET.parse(output/"last.xml").iter("node") if n.get("class")=="android.widget.EditText")
+    ex,ey,er,eb=map(int,re.findall(r"\d+",editor.get("bounds")))
+    shell("input","tap",(ex+er)//2,(ey+eb)//2)
+    time.sleep(.6)
+    shell("input","text","PrivateReply99")
+    click("PrivateReply99",False)
+    shell("wm","size","1200x1840")
+    time.sleep(1.2)
+    click("PrivateReply99",False)
+    assert any(n.get("class")=="android.widget.EditText" and n.get("text")=="PrivateReply99"
+               for n in ET.parse(output/"last.xml").iter("node"))
+    shell("wm","size","1280x1920")
+    time.sleep(1.2)
+    click("PrivateReply99",False)
+    print("PASS temporary reply editor across two resizes",flush=True)
     before=shell("pidof",pkg).strip()
     shell("input","keyevent","3")
     time.sleep(2)
@@ -759,7 +776,7 @@ try:
     assert before and shell("pidof",pkg).strip()!=before
     click("이전 임시 작업이 종료",False)
     fresh=(output/"last.xml").read_text()
-    assert "PrivateSession26" not in fresh and "OtherDraft25" not in fresh
+    assert "PrivateSession26" not in fresh and "OtherDraft25" not in fresh and "PrivateReply99" not in fresh
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","AfterRestart56","-n",pkg+"/.Share")
     click("초안에 추가")
     click("AfterRestart56",False)
@@ -813,7 +830,7 @@ try:
             exported=shell("cat",path)
             if "OtherDraft25" in exported:break
     assert path and "OtherDraft25" in exported and "Isolated25" in exported
-    assert not any(x in exported for x in ("AIHubTest42","LateReply39","PrivateSession26","AfterRestart56","TempAppend34","TargetOnly41"))
+    assert not any(x in exported for x in ("AIHubTest42","LateReply39","PrivateSession26","AfterRestart56","TempAppend34","TargetOnly41","PrivateReply99"))
     print("PASS exported file contains only confirmed project data",flush=True)
     def open_pins():
         click("작업")
@@ -983,6 +1000,13 @@ try:
     time.sleep(.6)
     shell("input","text","ExcludedReason85")
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    for size in ("1200x1840","1280x1920"):
+        shell("wm","size",size)
+        time.sleep(1)
+        click("ExcludedReason85",False)
+        nodes=ET.parse(output/"last.xml").iter("node")
+        assert any(n.get("text")=="제외" and n.get("checked")=="true" for n in nodes)
+    print("PASS uncommitted verdict and reason survive two resizes",flush=True)
     click("적용")
     click("Gemini · 제외",False)
     click("채택한 답변 미리보기")
@@ -1000,6 +1024,31 @@ try:
     click("00 Share Receiver")
     click("Accepted reply only")
     print("PASS cancelled share keeps decisions and receiver gets exact accepted reply",flush=True)
+    # Discard a restored edit without changing the previously saved exclusion.
+    shell("input","swipe","1000","1420","1000","810","550")
+    click("답변 판단")
+    click("Gemini · 제외")
+    click("보류")
+    click("ExcludedReason85")
+    time.sleep(.6)
+    shell("input","text","Cancel99")
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    def check_reason(choice,marker,exact=False):
+        click(marker,False)
+        nodes=list(ET.parse(output/"last.xml").iter("node"))
+        reasons=[n.get("text","") for n in nodes if n.get("package")==pkg and n.get("class")=="android.widget.EditText"]
+        assert len(reasons)==1 and (reasons[0]==marker if exact else marker in reasons[0])
+        assert [n.get("text") for n in nodes if n.get("class")=="android.widget.RadioButton" and n.get("checked")=="true"]==[choice]
+    for size in ("1200x1840","1280x1920"):
+        shell("wm","size",size)
+        time.sleep(1.2)
+        check_reason("보류","Cancel99")
+    click("취소")
+    click("답변 판단")
+    click("Gemini · 제외")
+    check_reason("제외","ExcludedReason85",True)
+    click("취소")
+    print("PASS cancel after resize keeps saved exclusion and exact reason",flush=True)
     click("작업")
     click("요청과 AI 구성 저장")
     click("즐겨찾기 이름",False)
@@ -1160,7 +1209,18 @@ try:
     shell("input","keyevent","4")
     print("PASS whitespace-only paste preserves reply and decision",flush=True)
     click("ChatGPT 답변 편집")
-    click("ChatGPT40.",False)
+    focus_reply_editor()
+    result=shell("am","instrument","-w","-e","mode","draft","com.ukbuild.testreceiver/.PasteCheck")
+    assert "draft=verified" in result,result
+    click("Unsaved99",False)
+    for size in ("1200x1840","1280x1920"):
+        shell("wm","size",size)
+        time.sleep(1.2)
+        click("Unsaved99",False)
+        assert reply_editor_text()=="Unsaved99"
+        result=shell("am","instrument","-w","-e","mode","range","com.ukbuild.testreceiver/.PasteCheck")
+        assert "range=verified" in result,result
+    print("PASS unsaved reply and selection through repeated resize",flush=True)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","FreshReply66","-n",pkg+"/.Share")
     click("답변 저장 등")
     click("AI 답변으로 저장")
@@ -1169,7 +1229,7 @@ try:
     click("기존 답변 교체")
     click("저장")
     click("답변이나 작업이 바뀌었습니다",False)
-    assert "ChatGPT40." in (output/"last.xml").read_text()
+    assert reply_editor_text()=="Unsaved99"
     click("취소")
     click("OtherDraft25",False)
     shell("input","swipe","1000","1420","1000","810","550")
