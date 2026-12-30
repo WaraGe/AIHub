@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · isolate clipboard receiver tasks after the service picker closes
+# Last device recheck · install and resolve the test receiver for the active user before clipboard handoff

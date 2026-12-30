@@ -114,7 +114,6 @@ try:
             click("Divide roles")
             click("Divide roles",False)
             shell("am","force-stop",pkg)
-    assert "Success" in adb("install","-r","checks/receiver/out/receiver.apk")
     shell("wm","density","260")
     shell("wm","size","1280x1920")
     shell("am","start","-W","-n",pkg+"/.Icon0")
@@ -351,6 +350,18 @@ try:
     click("공통 작업 공간",False)
     assert "공유받은 글" not in (output/"last.xml").read_text()
     print("PASS clear own clipboard",flush=True)
+    # Install the fixture for the active user immediately before its first use.
+    # A successful adb install alone did not guarantee a resolvable activity on API 33.
+    user=shell("am","get-current-user").strip()
+    assert user.isdecimal(),user
+    installed=adb("install","--no-streaming","-r","--user",user,"checks/receiver/out/receiver.apk")
+    assert "Success" in installed.splitlines(),installed
+    component="com.ukbuild.testreceiver/.Receiver"
+    resolved=shell("cmd","package","resolve-activity","--brief","--user",user,"-n",component)
+    if not {component,"com.ukbuild.testreceiver/com.ukbuild.testreceiver.Receiver"}.intersection(resolved.splitlines()):
+        (output/"receiver-package.txt").write_text(shell("dumpsys","package","com.ukbuild.testreceiver"))
+        raise AssertionError((user,installed,resolved))
+    print("PASS receiver resolved for user",user,flush=True)
     click("요청만 복사")
     click("chatgpt.com")
     clipboard_fixture("otherCopy","Foreign copy")
