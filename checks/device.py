@@ -973,8 +973,12 @@ try:
     positions=comparison_positions()
     assert min(positions)>0 and abs(positions[0]-positions[1])<=1,positions
     shot("linked")
+    shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","Overlay92","-n",pkg+"/.Share")
+    click("Overlay92",False)
     shell("wm","size","1550x800")
     time.sleep(1.2)
+    click("Overlay92",False)
+    click("취소")
     click("스크롤 연동",False)
     click("차이 강조",False)
     def linked():

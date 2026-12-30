@@ -102,9 +102,14 @@ public class MainActivity extends Activity {
         }
     }
     private void restoreComparison(){
-                Comparison previous=resumeCompare;resumeCompare=null;
-                if(previous.project.equals(project())&&previous.temporary==(session!=null)
-                    &&agents(false).containsAll(previous.ids))openComparison(previous.ids,previous);
+        if(locked||incoming!=null||resumeCompare==null)return;
+        Comparison previous=resumeCompare;resumeCompare=null;
+        if(!previous.project.equals(project())||previous.temporary!=(session!=null)
+                ||!agents(false).containsAll(previous.ids))return;
+        for(int i=0;i<previous.ids.size();i++){
+            if(!previous.replies.get(i).equals(local("answer"+previous.ids.get(i))))return;
+        }
+        openComparison(previous.ids,previous);
     }
     void quick(Intent intent){
         if(!"com.ukbuild.aihub.OPEN".equals(intent.getAction())||intent.getComponent()==null||
@@ -415,9 +420,10 @@ public class MainActivity extends Activity {
             if(previewDialog!=dialog)return;
             incoming=null;previewDialog=null;editingShare=null;resumeEdit=null;
             if(isFinishing()||isDestroyed()||isChangingConfigurations())return;
-            if(session!=original||!project().equals(origin)){pendingTexts.clear();return;}
+            if(session!=original||!project().equals(origin)){pendingTexts.clear();resumeCompare=null;return;}
             incoming=pendingTexts.pollFirst();
             if(incoming!=null&&!locked)preview();
+            else if(incoming==null&&!locked&&resumeCompare!=null)restoreComparison();
         });
         display(dialog);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
@@ -882,7 +888,8 @@ public class MainActivity extends Activity {
             java.util.function.Supplier<Comparison> capture=()->{
                 if(!result.isShowing()&&!hiddenByLock.contains(result))return null;
                 Comparison saved=new Comparison();
-                saved.ids=new ArrayList<>(chosen);saved.project=project();saved.temporary=session!=null;
+                saved.ids=new ArrayList<>(chosen);saved.project=comparedProject; saved.temporary=comparedSession!=null;
+                saved.replies=new ArrayList<>(replies);
                 saved.marked=markedOn[0];saved.linked=sync.isChecked();
                 saved.source=panes.indexOf(lastMoved[0]);
                 saved.horizontal=panels.getScrollX()/(double)Math.max(1,line.getWidth()-panels.getWidth());
@@ -1297,6 +1304,7 @@ public class MainActivity extends Activity {
     static final class Comparison {
         ArrayList<Integer> ids;
         String project;
+        ArrayList<String> replies;
         double[] positions;
         double horizontal;
         boolean linked,marked,temporary;
