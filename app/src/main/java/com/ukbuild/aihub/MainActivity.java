@@ -2027,6 +2027,18 @@ public class MainActivity extends Activity {
         return !locked&&session==null&&!name.equals("기본")&&name.equals(project())
             &&Arrays.asList(projectList(false)).contains(name)&&before.equals(projectContents(name));
     }
+    private void detachProjectFiles(String name){
+        // A project name can be reused before the document provider responds.
+        if(fileRead!=null&&name.equals(fileRead.target)){
+            fileRead.owner=null;
+            fileRead=null;
+        }
+        if(name.equals(readProject))readProject=null;
+        if(pendingExport!=null&&name.equals(pendingExport.project))pendingExport=null;
+        if(name.equals(attachmentProject)){
+            pendingShare=null;attachmentProject=null;attachmentService=-1;
+        }
+    }
     private void confirmProjectDeletion(){
         String name=project();
         Map<String,Object> before=projectContents(name);
@@ -2039,6 +2051,7 @@ public class MainActivity extends Activity {
             list.remove(name);
             SharedPreferences.Editor del=p.edit().putString("projects",android.text.TextUtils.join("\n",list)).putString("project","기본");
             for(String field:before.keySet())del.remove(field);
+            detachProjectFiles(name);
             prompt=null;del.apply();lastTarget=-1;scroll=null;
         });
     }
