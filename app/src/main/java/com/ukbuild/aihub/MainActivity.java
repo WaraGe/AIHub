@@ -2537,6 +2537,9 @@ public class MainActivity extends Activity {
             toast(tr("파일을 확인하세요 · UTF-8, 최대 5만 자","Check file · UTF-8, up to 50,000 characters"));
             return;
         }
+        // The user may have returned to the editor while the provider was reading.
+        // Flush the pending edit before a preview action can replace the editor.
+        if(!locked)save();
         // importText serializes a late file behind any already visible share.
         importText(job.result);
     }

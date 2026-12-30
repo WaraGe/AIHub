@@ -621,10 +621,16 @@ try:
     click("FileReply61",False)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","Queued61","-n",pkg+"/.Share")
     click("FileReply61",False)
-    click("취소")
+    click("초안에 추가")
     click("Queued61",False)
     click("취소")
-    print("PASS UTF-8 file preview and queued incoming share",flush=True)
+    click("FileReply61",False)
+    drafts=[node.get("text","") for node in ET.parse(output/"last.xml").iter("node") if node.get("class")=="android.widget.EditText"]
+    assert "OtherDraft25\n\nFileReply61" in drafts
+    click("실행 취소")
+    click("OtherDraft25",False)
+    assert all(value not in (output/"last.xml").read_text() for value in ("FileReply61","Queued61"))
+    print("PASS UTF-8 file append, queued share cancellation and draft undo",flush=True)
     click("작업")
     click("보관함")
     click("프로젝트 요약")
