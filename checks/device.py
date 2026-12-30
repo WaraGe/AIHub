@@ -1125,6 +1125,21 @@ try:
     click("ChatGPT · 채택",False)
     shell("input","keyevent","4")
     print("PASS unchanged indented reply retains acceptance",flush=True)
+    shell("am","start","-W","-f","0x18000000",*receiver_args,"--ez","largeCopy","true")
+    click("Copy oversized reply")
+    click("ChatGPT 답변 편집")
+    focus_reply_editor()
+    def reply_editor_text():
+        return next(n.get("text","") for n in ET.parse(output/"last.xml").iter("node") if n.get("class")=="android.widget.EditText")
+    original_reply=reply_editor_text()
+    result=shell("am","instrument","-w","-e","mode","oversize","com.ukbuild.testreceiver/.PasteCheck")
+    assert "oversize=verified" in result,result
+    time.sleep(.5)
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("ChatGPT40.",False)
+    assert original_reply==reply_editor_text()
+    click("취소")
+    print("PASS oversized replacement preserves entire reply",flush=True)
     # A launcher task from an earlier handoff can still be underneath the receiver.
     shell("am","start","-W","-f","0x18000000",*receiver_args,"--ez","blankCopy","true")
     click("Copy whitespace")

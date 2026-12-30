@@ -7,7 +7,9 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 // Runs only in the isolated emulator fixture. Never return editor text in logs.
 public final class PasteCheck extends Instrumentation {
+    private String mode;
     @Override public void onCreate(Bundle args) {
+        mode=args==null?"whitespace":args.getString("mode","whitespace");
         super.onCreate(args);
         start();
     }
@@ -53,7 +55,8 @@ public final class PasteCheck extends Instrumentation {
             if (!edit.isFocused()) edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             SystemClock.sleep(300);
             if (!edit.refresh() || !edit.isFocused()) return;
-            int length=edit.getText().length();
+            String before=edit.getText().toString();
+            int length=before.length();
             stage="selection";
             Bundle range=new Bundle();
             range.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT,0);
@@ -61,13 +64,23 @@ public final class PasteCheck extends Instrumentation {
             edit.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION,range);
             SystemClock.sleep(250);
             if (!edit.refresh() || edit.getTextSelectionStart()!=0 || edit.getTextSelectionEnd()!=length) return;
-            stage="paste";
-            if (!edit.performAction(AccessibilityNodeInfo.ACTION_PASTE)) return;
+            String expected;
+            if ("draft".equals(mode)) {
+                stage="draft";
+                expected="Unsaved99";
+                Bundle change=new Bundle();
+                change.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,expected);
+                if (!edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,change)) return;
+            } else {
+                stage="paste";
+                expected="oversize".equals(mode)?before:"\u3000\u00a0";
+                if (!edit.performAction(AccessibilityNodeInfo.ACTION_PASTE)) return;
+            }
             SystemClock.sleep(300);
             stage="content";
-            if (edit.refresh() && "\u3000\u00a0".equals(String.valueOf(edit.getText()))) stage="verified";
+            if (edit.refresh() && expected.equals(String.valueOf(edit.getText()))) stage="verified";
         } finally {
-            result.putString("whitespace",stage);
+            result.putString(mode,stage);
             finish("verified".equals(stage)?-1:0,result);
         }
     }

@@ -14,6 +14,22 @@ public class Receiver extends Activity {
         button.setAllCaps(false);
         button.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain")
             .setPackage("com.ukbuild.aihub").putExtra(Intent.EXTRA_TEXT,"ExampleReply42")));
+        if(getIntent().getBooleanExtra("largeCopy",false)){
+            button.setText("Copy oversized reply");
+            button.setOnClickListener(v->{
+                String value=new String(new char[50000]).replace((char)0,'x')+"Z";
+                android.content.ClipboardManager manager=getSystemService(android.content.ClipboardManager.class);
+                manager.setPrimaryClip(android.content.ClipData.newPlainText("Oversize",value));
+                // An unchanged editor alone cannot distinguish rejection from a missing paste.
+                android.content.ClipData copy=manager.getPrimaryClip();
+                if(copy==null||copy.getItemCount()!=1||!value.equals(String.valueOf(copy.getItemAt(0).getText()))){
+                    button.setText("Oversize clipboard mismatch");
+                    button.setEnabled(false);
+                    return;
+                }
+                finish();
+            });
+        }
         if(getIntent().getBooleanExtra("blankCopy",false)){
             button.setText("Copy whitespace");
             button.setOnClickListener(v->{

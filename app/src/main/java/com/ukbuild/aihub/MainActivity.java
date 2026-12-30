@@ -1289,6 +1289,15 @@ public class MainActivity extends Activity {
     void choose(String title,String[] options,Pick fun){
         display(dialog(title).setItems(options,(d,i)->fun.run(i)).setNegativeButton(tr("취소","Cancel"),null).create());
     }
+    private android.text.InputFilter workspaceLimit(int limit){
+        return (source,start,end,dest,from,to)->{
+            // Allow deletions and never replace a selection with a partial paste.
+            if(end==start||end-start<=limit-(dest.length()-(to-from)))return null;
+            toast(tr(limit+"자 한도를 넘어 변경하지 않았습니다. 더 짧게 입력하세요.",
+                "Edit rejected. Maximum length: "+limit+" characters."));
+            return dest.subSequence(from,to);
+        };
+    }
     void edit(String title,String old,boolean multi,Input fun){
         edit(title,old,multi,fun,null,false);
     }
@@ -1299,7 +1308,7 @@ public class MainActivity extends Activity {
             e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             e.setImeOptions(e.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         }
-        e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
+        e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{workspaceLimit(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
         e.setPadding(dp(24),dp(16),dp(24),dp(16));
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
         display(d);d.getButton(-1).setOnClickListener(v->{
@@ -1423,7 +1432,7 @@ public class MainActivity extends Activity {
         prompt.setBackground(shape(card,0));prompt.setSaveEnabled(false);
         prompt.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         prompt.setImeOptions(prompt.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});
+        prompt.setFilters(new android.text.InputFilter[]{workspaceLimit(50000)});
         LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         button(tr("요청 복사하고 AI 열기","Copy and open AI"),()->{
             if(missingShareText(local("draft"))){toast(tr("요청을 입력하세요","Enter a request"));return;}
@@ -2109,7 +2118,7 @@ public class MainActivity extends Activity {
             root.addView(heading(tr("공통 작업 공간","Workspace"),22));
         }
         prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
-        prompt.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(split?8:4);prompt.setMaxLines(16);
+        prompt.setFilters(new android.text.InputFilter[]{workspaceLimit(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(split?8:4);prompt.setMaxLines(16);
         prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         TextView send=action(tr("요청 복사하고 AI 열기   ↗","Copy and open AI   ↗"),()->{
             if(missingShareText(local("draft"))){toast(tr("요청을 입력하세요","Enter a request"));return;}
@@ -2355,7 +2364,7 @@ public class MainActivity extends Activity {
             note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
             note.setHint(tr("이유 (선택, 200자)","Reason (optional, 200 characters)"));
             note.setTextColor(fg);note.setHintTextColor(dark?0xffaaaaaa:0xff666666);
-            note.setSingleLine(true);note.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(200)});
+            note.setSingleLine(true);note.setFilters(new android.text.InputFilter[]{workspaceLimit(200)});
             if(saved.length==2)note.setText(saved[1]);
             panel.addView(note);
             panel.addView(label(answer,15));

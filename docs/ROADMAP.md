@@ -30,7 +30,9 @@
 
 [0.9.6](../notes/0.9.6.md)는 즐겨찾기와 복사 기록을 불러오기 전 답변 판단을 복원 지점에 남기고, 확인 중 구성이 바뀌면 교체를 중단한다. [Android 13·14·15 검사](https://github.com/WaraGe/AIHub/actions/runs/52797533654)에서 즐겨찾기 교체와 복원 지점의 판단·이유 복구를 확인했다.
 
-[0.9.7 후보](../notes/0.9.7.md)는 [Android 앱 공개 범위](https://developer.android.com/training/package-visibility/declaring)에 따라 실행 아이콘이 없는 텍스트 공유 앱을 찾고 테스트 문장을 전달하는 흐름을 검사한다. 이후 길이 초과 시 부분 붙여넣기 방지, 화면 크기 변경 시 답변 편집 유지를 검증한다.
+[0.9.7](../notes/0.9.7.md)는 [Android 앱 공개 범위](https://developer.android.com/training/package-visibility/declaring)에 따라 실행 아이콘이 없는 텍스트 공유 앱을 찾고 테스트 문장을 전달한다. [검사 기록](https://github.com/WaraGe/AIHub/actions/runs/52839768663)은 에뮬레이터의 테스트 앱 기준이다. Android 13에서는 [인텐트 필터](https://developer.android.com/guide/components/intents-filters)에 맞춰 테스트 수신기를 SEND와 text/plain으로 호출한다. 피클과 Muse의 실제 답변 반환과 홈 화면 위젯 조작은 미검증이다.
+
+다음 후보는 0.9.8의 긴 답변 붙여넣기 중 일부만 저장되는 문제와 0.9.9의 분할 화면 크기 변경 시 답변 본문·선택 범위·판단 이유 보존이다.
 
 기능별로 아래 순서로 검증한다. 재현된 데이터 손실이나 프로젝트 간 혼입을 먼저 수정한다.
 
