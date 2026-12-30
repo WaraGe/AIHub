@@ -1800,10 +1800,7 @@ public class MainActivity extends Activity {
             .setNegativeButton(tr("취소","Cancel"),null)
             .setPositiveButton(tr("복사 후 열기","Copy & open"),(d,j)->{
                 if(!stillCurrent.getAsBoolean())return;
-                try{
-                    writeClipboard(text);
-                    launchAI(launch);if(!test)rememberTarget(i);
-                }catch(RuntimeException ex){toast(tr("실행 실패","Unable to launch"));}
+                copyAndLaunch(i,text,launch,test);
             });
         if(supported)b.setNeutralButton(tr("앱에 공유","Share text"),(d,j)->{
             if(!stillCurrent.getAsBoolean())return;
@@ -1900,15 +1897,25 @@ public class MainActivity extends Activity {
                 .setPositiveButton(tr("열기","Open"),(d,j)->{if(stillCurrent.getAsBoolean())launch(i,request);}).setNegativeButton(tr("취소","Cancel"),null).create());
         }else launch(i,request);
     }
+    private void copyAndLaunch(int id,String text,Intent destination,boolean test){
+        if(text!=null){
+            try{writeClipboard(text);}
+            catch(RuntimeException ex){
+                toast(tr("복사 실패 · 앱을 열지 않았습니다","Copy failed. App not opened."));
+                return;
+            }
+        }
+        try{launchAI(destination);}
+        catch(RuntimeException ex){
+            toast(text==null?tr("앱을 열 수 없습니다","Could not open app"):
+                tr("복사됨 · 앱 열기 실패. 클립보드를 확인하세요","Copied, but app did not open. Check clipboard."));
+            return;
+        }
+        if(text!=null&&!test)rememberTarget(id);
+    }
     void launch(int i,String request){
         if(request!=null&&request.length()>60000){toast(tr("요청을 6만 자 이내로 줄여주세요","Limit requests to 60,000 characters"));return;}
-        try{
-            if(request!=null){
-                writeClipboard(request);
-                rememberTarget(i);
-            }
-            launchAI(new Intent(Intent.ACTION_VIEW,Uri.parse(url(i))).addCategory(Intent.CATEGORY_BROWSABLE));
-        }catch(ActivityNotFoundException|SecurityException e){toast(tr("연결할 브라우저를 확인하세요","Check your browser"));}
+        copyAndLaunch(i,request,new Intent(Intent.ACTION_VIEW,Uri.parse(url(i))).addCategory(Intent.CATEGORY_BROWSABLE),false);
     }
     void applyRule(String task){
         if(num("auto")==0)return;
