@@ -22,7 +22,11 @@ def click(text,tap=True):
         (output/"last.xml").write_text(page)
         for node in tree.iter("node"):
             label=node.get("text","")
-            if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","Append","Undo","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","비교","닫기"] else text in label):
+            # The confirmation message also contains the action label.
+            if tap and text=="저장 후 교체" and (node.get("resource-id")!="android:id/button1"
+                    or node.get("clickable")!="true" or node.get("enabled")!="true"):
+                continue
+            if (label.casefold()==text.casefold() if text in ["교체","삭제","공유","SAVE","DELETE","Cancel","Append","Undo","작업","저장","취소","연결","답변 저장","숨기기","복원","작업 종료","시작","기본","포함","저장 후 복원","저장 후 교체","비교","닫기"] else text in label):
                 x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
                 if tap and text in ("요청과 AI 구성 저장","Archive96","프로젝트 삭제","ChatGPT 답변 편집","Clear draft","답변 나란히 보기","PC 또는 다른 앱에 공유","붙여넣기"):
                     nav=next((n for n in tree.iter("node") if n.get("text") in ("Settings","설정")),None)

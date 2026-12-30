@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · focus the reply across windows and dismiss validation with Back
+# Last device recheck · target the enabled Save first button in archive confirmation
