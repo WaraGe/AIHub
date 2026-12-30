@@ -44,11 +44,13 @@ def click(text,tap=True):
             if text=="프로젝트 삭제" and any(n.get("text")=="복원 지점" for n in tree.iter("node")):
                 shell("input","swipe","970","1350","970","950","450")
     raise AssertionError(text)
+# Match the exported receiver's SEND filter on Android 13, even for explicit launches.
+# https://developer.android.com/guide/components/intents-filters
+receiver_args=("-a","android.intent.action.SEND","-t","text/plain","-n","com.ukbuild.testreceiver/.Receiver")
 def clipboard_fixture(mode,label):
     # Wait for AIHub's service picker to close before starting a distinct task.
     click("공통 작업 공간",False)
-    status=shell("am","start","-W","-f","0x18000000","-n",
-                 "com.ukbuild.testreceiver/.Receiver","--ez",mode,"true")
+    status=shell("am","start","-W","-f","0x18000000",*receiver_args,"--ez",mode,"true")
     assert "Status: ok" in status and "com.ukbuild.testreceiver" in status,status
     click(label,False)
     buttons=[n for n in ET.parse(output/"last.xml").iter("node")
@@ -356,8 +358,8 @@ try:
     assert user.isdecimal(),user
     installed=adb("install","--no-streaming","-r","--user",user,"checks/receiver/out/receiver.apk")
     assert "Success" in installed.splitlines(),installed
-    component="com.ukbuild.testreceiver/.Receiver"
-    resolved=shell("cmd","package","resolve-activity","--brief","--user",user,"-n",component)
+    component=receiver_args[-1]
+    resolved=shell("cmd","package","resolve-activity","--brief","--user",user,*receiver_args)
     if not {component,"com.ukbuild.testreceiver/com.ukbuild.testreceiver.Receiver"}.intersection(resolved.splitlines()):
         (output/"receiver-package.txt").write_text(shell("dumpsys","package","com.ukbuild.testreceiver"))
         raise AssertionError((user,installed,resolved))
@@ -386,7 +388,7 @@ try:
     click("공통 작업 공간",False)
     assert "SecondClip49" not in (output/"last.xml").read_text()
     print("PASS preserve rewritten clipboard and review both items",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","shareOnly","true")
+    shell("am","start","-W",*receiver_args,"--ez","shareOnly","true")
     click("AI 관리")
     click("Pickle · 앱 연결")
     click("설치된 앱 선택")
@@ -553,19 +555,19 @@ try:
     click("취소")
     click("OtherDraft25",False)
     print("PASS queued shares and cancelled destination",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","clipFallback","true")
+    shell("am","start","-W",*receiver_args,"--ez","clipFallback","true")
     click("Send clip fallback")
     click("ClipReply75",False)
     click("취소")
     click("OtherDraft25",False)
     assert "ClipReply75" not in (output/"last.xml").read_text()
     print("PASS ClipData fallback and cancellation",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","partialBatch","true","--ez","misaligned","true")
+    shell("am","start","-W",*receiver_args,"--ez","partialBatch","true","--ez","misaligned","true")
     click("Send conflicting batch")
     click("OtherDraft25",False)
     assert all(t not in (output/"last.xml").read_text() for t in ("Rejected86","Conflict86","Hidden86","답변 저장 등"))
     print("PASS conflicting batch rejected before valid batch",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","partialBatch","true")
+    shell("am","start","-W",*receiver_args,"--ez","partialBatch","true")
     click("Send partial batch")
     click("First78",False)
     assert "Second78" not in (output/"last.xml").read_text()
@@ -574,7 +576,7 @@ try:
     click("취소")
     click("OtherDraft25",False)
     print("PASS aligned ClipData restores missing batch text in order",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","batchTest","true")
+    shell("am","start","-W",*receiver_args,"--ez","batchTest","true")
     click("Share two texts")
     click("BatchFirst48",False)
     for apply in [False,True]:
@@ -602,7 +604,7 @@ try:
     click("OtherDraft25",False)
     assert "Edited58" not in (output/"last.xml").read_text()
     print("PASS resized share editor, cancel, apply, queue and undo",flush=True)
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","batchTest","true")
+    shell("am","start","-W",*receiver_args,"--ez","batchTest","true")
     click("Share two texts")
     click("BatchFirst48",False)
     click("취소")
@@ -1124,7 +1126,7 @@ try:
     shell("input","keyevent","4")
     print("PASS unchanged indented reply retains acceptance",flush=True)
     # A launcher task from an earlier handoff can still be underneath the receiver.
-    shell("am","start","-W","-f","0x18000000","-n","com.ukbuild.testreceiver/.Receiver","--ez","blankCopy","true")
+    shell("am","start","-W","-f","0x18000000",*receiver_args,"--ez","blankCopy","true")
     click("Copy whitespace")
     click("ChatGPT 답변 편집")
     focus_reply_editor()
@@ -1205,7 +1207,7 @@ try:
     # Back can leave the receiver's launcher task behind the clipboard fixture.
     # Clear only the test app before it writes Foreign42, never the AIHub task.
     shell("am","force-stop","com.ukbuild.testreceiver")
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","otherCopy","true")
+    shell("am","start","-W",*receiver_args,"--ez","otherCopy","true")
     click("Foreign copy")
     click("OtherDraft25",False)
     shell("input","swipe","1000","1420","1000","810","550")

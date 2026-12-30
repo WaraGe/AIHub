@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · install and resolve the test receiver for the active user before clipboard handoff
+# Last device recheck · match the test receiver SEND action and MIME on Android 13
