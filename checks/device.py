@@ -707,6 +707,24 @@ try:
     click("초안에 추가")
     click("AfterRestart56",False)
     print("PASS empty temporary mode after process recreation and new share",flush=True)
+    click("AI 선택")
+    click("임시 AI 선택",False)
+    def pickle_checked():
+        rows=[x for x in ET.parse(output/"last.xml").iter("node") if x.get("text")=="Pickle" and x.get("checkable")=="true"]
+        assert len(rows)==1
+        return rows[0].get("checked")=="true"
+    assert not pickle_checked()
+    shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","AfterRestart56Reply","-n",pkg+"/.Share")
+    click("답변 저장 등")
+    click("AI 답변으로 저장")
+    click("Pickle")
+    click("답변 저장")
+    click("적용")
+    click("AI 선택")
+    click("임시 AI 선택",False)
+    assert pickle_checked()
+    click("취소")
+    print("PASS stale selection preserves newly received temporary reply source",flush=True)
     click("임시 작업 종료")
     click("작업 종료")
     click("OtherDraft25",False)

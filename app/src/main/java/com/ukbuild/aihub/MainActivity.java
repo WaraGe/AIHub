@@ -1361,6 +1361,11 @@ public class MainActivity extends Activity {
                 setIntent(new Intent(this,MainActivity.class));page=0;scroll=null;show();
             }).setNegativeButton(tr("취소","Cancel"),null).create());
     }
+    private java.util.function.BooleanSupplier temporarySelectionGuard(){
+        Session owner=session;
+        Set<Integer> selected=new HashSet<>(owner.active);
+        return ()->!locked&&session==owner&&selected.equals(owner.active);
+    }
     void temporaryWork(){
         button(tr("임시 작업 종료","End temporary session"),this::finishTemporary);
         if(session.restarted)root.addView(label(tr("이전 임시 작업이 종료되어 새 임시 작업을 열었습니다. 이전 내용은 복구되지 않습니다. 사용할 AI를 다시 선택하세요.",
@@ -1382,8 +1387,13 @@ public class MainActivity extends Activity {
         cell(line,action(tr("AI 선택","Choose AI"),()->{
             ArrayList<Integer> ids=agents(false);String[] list=new String[ids.size()];boolean[] checks=new boolean[list.length];
             for(int n=0;n<list.length;n++){list[n]=name(ids.get(n));checks[n]=selected(ids.get(n));}
+            java.util.function.BooleanSupplier unchanged=temporarySelectionGuard();
             display(dialog(tr("임시 AI 선택","Temporary selection")).setMultiChoiceItems(list,checks,(a,j,on)->checks[j]=on)
                 .setPositiveButton(tr("적용","Apply"),(a,j)->{
+                    if(!unchanged.getAsBoolean()){
+                        toast(tr("선택한 AI가 바뀌었습니다. 다시 확인하세요","Selected services changed. Review the selection again."));
+                        return;
+                    }
                     session.active.clear();for(int n=0;n<checks.length;n++)if(checks[n])session.active.add(ids.get(n));show();
                 }).setNegativeButton(tr("취소","Cancel"),null).create());
         }));
