@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · verify protected windows when Android 13/14 return no screenshot
+# Last device recheck · isolate clipboard fixture from prior receiver launcher task

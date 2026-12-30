@@ -998,6 +998,9 @@ try:
     click("OtherDraft25",False)
     assert "종합 및 개선" not in (output/"last.xml").read_text()
     print("PASS replaced answer blocks stale blind review",flush=True)
+    # Back can leave the receiver's launcher task behind the clipboard fixture.
+    # Clear only the test app before it writes Foreign42, never the AIHub task.
+    shell("am","force-stop","com.ukbuild.testreceiver")
     shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","otherCopy","true")
     click("Foreign copy")
     click("OtherDraft25",False)
