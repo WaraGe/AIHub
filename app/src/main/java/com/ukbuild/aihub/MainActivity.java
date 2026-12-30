@@ -2309,6 +2309,41 @@ public class MainActivity extends Activity {
             });
         });
     }
+    private Map<String,Object> serviceContents(int id){
+        Map<String,?> all=p.getAll();
+        Map<String,Object> values=new HashMap<>();
+        for(String field:new String[]{"name","pkg","sel","url","role"}){
+            String k=field+id;
+            if(all.containsKey(k))values.put(k,all.get(k));
+        }
+        for(String pr:get("projects","기본").split("\n")){
+            String prefix=ProjectKeys.prefix(pr);
+            for(String field:new String[]{"verdict","answer","sel","role","extraDraft","useExtra"}){
+                String k=prefix+field+id;
+                if(all.containsKey(k))values.put(k,all.get(k));
+            }
+        }
+        return values;
+    }
+    private void confirmServiceDeletion(int id){
+        if(id<6||locked||session!=null||name(id).isEmpty())return;
+        String origin=project();
+        Map<String,Object> before=serviceContents(id);
+        boolean quick=num("quick")==id+1;
+        confirm(name(id)+tr(" 삭제 · 모든 프로젝트에서 이 AI의 답변, 역할, 보충 초안과 판단이 삭제됩니다",
+            " · Delete replies, roles, supplements and decisions for this AI in all projects?"),()->{
+            if(locked||session!=null||!origin.equals(project())||quick!=(num("quick")==id+1)
+                    ||!before.equals(serviceContents(id))){
+                toast(tr("저장 내용이 바뀌어 삭제하지 않았습니다","Saved data changed. Nothing deleted."));
+                return;
+            }
+            SharedPreferences.Editor change=p.edit();
+            for(String field:before.keySet())change.remove(field);
+            if(quick)change.putInt("quick",0);
+            change.apply();
+            if(lastTarget==id)lastTarget=-1;
+        });
+    }
     void manage(){
         button(tr("AI별 보충 초안","Per-service supplements")+" · "+displayProject(),this::supplements);
         button(tr("＋ 설치된 앱 추가","＋ Add installed app"),()->selectApp(-1));
@@ -2334,11 +2369,7 @@ public class MainActivity extends Activity {
             button(tr("연결 방식","Connection")+" · "+destination(i),()->appSettings(i));
             button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;updateDestination(i,"",s);return true;}));
             if(!url(i).equals(i<6?links[i]:"")&&i<6)button(tr("기본 주소 복원","Restore default"),()->{updateDestination(i,pkg(i),links[i]);show();});
-            if(i>=6)button(tr("삭제","Delete"),()->confirm(name(i)+tr(" 삭제"," · Delete"),()->{
-                if(num("quick")==i+1)number("quick",0);
-                p.edit().remove("name"+i).remove("pkg"+i).remove("sel"+i).remove("url"+i).remove("role"+i).apply();
-                for(String pr:get("projects","기본").split("\n"))p.edit().remove("pr/"+pr+"/verdict"+i).remove("pr/"+pr+"/answer"+i).remove("pr/"+pr+"/sel"+i).remove("pr/"+pr+"/role"+i).remove("pr/"+pr+"/extraDraft"+i).remove("pr/"+pr+"/useExtra"+i).apply();
-            }));
+            if(i>=6)button(tr("삭제","Delete"),()->confirmServiceDeletion(i));
         }
     }
     static final String REPO="https://github.com/WaraGe/AIHub/releases/latest";

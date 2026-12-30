@@ -1182,6 +1182,38 @@ try:
             print("PASS device credential lock and deferred share",flush=True)
         finally:
             shell("locksettings","clear","--old",pin)
+    click("AI 관리")
+    click("설치된 앱 추가")
+    click("텍스트 공유 지원 앱만")
+    click("앱 이름 또는 패키지 검색")
+    time.sleep(.7)
+    shell("input","text","testreceiver")
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("00 Share Receiver")
+    click("연결")
+    click("서비스 이름",False)
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("저장")
+    for _ in range(7):
+        shell("input","swipe","950","1430","950","340","450")
+    click("00 Share Receiver",False)
+    click("삭제")
+    click("모든 프로젝트에서",False)
+    for repeat in (False,True):
+        shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","Protected84","-n",pkg+"/.Share")
+        click("Protected84",False)
+        click("답변 저장 등")
+        click("AI 답변으로 저장")
+        click("Isolated25 · 현재")
+        click("00 Share Receiver")
+        if not repeat:
+            click("답변 저장")
+            click("삭제")
+            click("OtherDraft25",False)
+        else:
+            click("이미 저장된 답변",False)
+            click("닫기")
+    print("PASS new reply survives stale custom service deletion",flush=True)
     assert pkg not in adb("logcat","-b","crash","-d")
 finally:
     shot("last")
