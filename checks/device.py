@@ -44,6 +44,20 @@ def click(text,tap=True):
             if text=="프로젝트 삭제" and any(n.get("text")=="복원 지점" for n in tree.iter("node")):
                 shell("input","swipe","970","1350","970","950","450")
     raise AssertionError(text)
+def clipboard_fixture(mode,label):
+    # Wait for AIHub's service picker to close before starting a distinct task.
+    click("공통 작업 공간",False)
+    status=shell("am","start","-W","-f","0x18000000","-n",
+                 "com.ukbuild.testreceiver/.Receiver","--ez",mode,"true")
+    assert "Status: ok" in status and "com.ukbuild.testreceiver" in status,status
+    click(label,False)
+    buttons=[n for n in ET.parse(output/"last.xml").iter("node")
+             if n.get("package")=="com.ukbuild.testreceiver" and n.get("text")==label
+             and n.get("clickable")=="true" and n.get("enabled")=="true"]
+    assert len(buttons)==1,"Expected one active test receiver button"
+    x,y,r,b=map(int,re.findall(r"\d+",buttons[0].get("bounds")))
+    shell("input","tap",(x+r)//2,(y+b)//2)
+
 def focus_reply_editor():
     click("ChatGPT40.",False)
     fields=[n for n in ET.parse(output/"last.xml").iter("node")
@@ -339,8 +353,7 @@ try:
     print("PASS clear own clipboard",flush=True)
     click("요청만 복사")
     click("chatgpt.com")
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","otherCopy","true")
-    click("Foreign copy")
+    clipboard_fixture("otherCopy","Foreign copy")
     click("설정")
     click("AIHub 복사 내용 지우기")
     click("작업")
@@ -350,8 +363,7 @@ try:
     print("PASS preserve foreign clipboard",flush=True)
     click("요청만 복사")
     click("chatgpt.com")
-    shell("am","start","-W","-n","com.ukbuild.testreceiver/.Receiver","--ez","reuseClip","true")
-    click("Extend copy")
+    clipboard_fixture("reuseClip","Extend copy")
     click("설정")
     click("AIHub 복사 내용 지우기")
     click("작업")
