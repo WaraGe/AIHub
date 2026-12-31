@@ -516,10 +516,10 @@ public class MainActivity extends Activity {
     private void editIncoming(AlertDialog preview,String origin,Session original){
         PendingEdit restored=resumeEdit;
         resumeEdit=null;
-        EditText field=new EditText(this);
-        field.setSaveEnabled(false);
-        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        field.setImeOptions(field.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        EditText field=privateEditor();
+
+
+
         field.setTextColor(fg);field.setMaxLines(10);field.setMinLines(3);
         field.setGravity(Gravity.TOP|Gravity.START);field.setPadding(dp(20),dp(12),dp(20),dp(12));
         field.setText(restored==null?incoming:restored.text);
@@ -619,7 +619,7 @@ public class MainActivity extends Activity {
         LinearLayout contents=new LinearLayout(this);contents.setOrientation(1);
         contents.addView(label(body,14));
         for(String field:PromptForm.fields(body)){
-            EditText input=new EditText(this);input.setTextColor(fg);input.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+            EditText input=privateEditor();input.setTextColor(fg);input.setHintTextColor(dark?0xffaaaaaa:0xff666666);
             input.setHint(field);input.setMaxLines(4);input.setPadding(dp(20),dp(15),dp(20),dp(15));
             input.setBackground(shape(card,0));contents.addView(input);fields.put(field,input);
         }
@@ -645,7 +645,7 @@ public class MainActivity extends Activity {
     }
     String projectLabel(String pr){return pr.equals("기본")?tr("기본","Default"):pr;}
     void searchProjects(){
-        EditText input=new EditText(this);input.setSingleLine();input.setTextColor(fg);
+        EditText input=privateEditor();input.setSingleLine();input.setTextColor(fg);
         input.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         input.setHint(tr("프로젝트 이름, 초안, 답변, 즐겨찾기","Project, draft, reply, favorite"));
         input.setPadding(dp(22),dp(16),dp(22),dp(16));
@@ -1321,6 +1321,18 @@ public class MainActivity extends Activity {
         if(prompt!=null&&!prompt.getText().toString().equals(local("draft")))
             local("draft",prompt.getText().toString());
     }
+    private EditText privateEditor(){
+        EditText editor=new EditText(this);
+        protectInput(editor);
+        return editor;
+    }
+    private void protectInput(EditText editor){
+        editor.setSaveEnabled(false);
+        editor.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        if(Build.VERSION.SDK_INT>=29)
+            editor.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        editor.setImeOptions(editor.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+    }
     void watchDraft(EditText editor){
         editor.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -1432,11 +1444,7 @@ public class MainActivity extends Activity {
     }
     void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing,AgentEdit draft){
         DraftField e=new DraftField();
-        if(session!=null){
-            e.setSaveEnabled(false);
-            e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-            e.setImeOptions(e.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        }
+        protectInput(e);
         e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{workspaceLimit(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
         e.setPadding(dp(24),dp(16),dp(24),dp(16));
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
@@ -1570,12 +1578,12 @@ public class MainActivity extends Activity {
         if(session.restarted)root.addView(label(tr("이전 임시 작업이 종료되어 새 임시 작업을 열었습니다. 이전 내용은 복구되지 않습니다. 사용할 AI를 다시 선택하세요.",
             "The previous temporary session ended. Its contents were discarded. Choose services for this new temporary session."),15));
         root.addView(label(tr("메모리에서만 유지 · 화면 캡처 차단 · 프로젝트 지침 제외","Memory only · Capture blocked · No project instructions"),14));
-        prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+        prompt=privateEditor();prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         prompt.setHint(tr("임시 요청 입력","Temporary prompt"));prompt.setMinLines(4);prompt.setMaxLines(12);
         prompt.setText(local("draft"));prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));
-        prompt.setBackground(shape(card,0));prompt.setSaveEnabled(false);
-        prompt.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        prompt.setImeOptions(prompt.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        prompt.setBackground(shape(card,0));
+
+
         prompt.setFilters(new android.text.InputFilter[]{workspaceLimit(50000)});
         LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         button(tr("요청 복사하고 AI 열기","Copy and open AI"),()->{
@@ -1922,7 +1930,7 @@ public class MainActivity extends Activity {
         String[] labels=new String[ids.size()];
         for(int i=0;i<labels.length;i++)labels[i]=found.get(ids.get(i))+(launchable.contains(ids.get(i))?"":tr(" · 공유 전용"," · Share only"))+"\n"+ids.get(i);
         LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(1);
-        EditText search=new EditText(this);search.setSingleLine(true);
+        EditText search=privateEditor();search.setSingleLine(true);
         search.setHint(tr("앱 이름 또는 패키지 검색","Search app or package"));
         search.setTextColor(fg);search.setHintTextColor(fg);
         search.setPadding(dp(18),dp(12),dp(18),dp(12));wrapper.addView(search);
@@ -2261,7 +2269,7 @@ public class MainActivity extends Activity {
             cell(pair,root);
             root.addView(heading(tr("공통 작업 공간","Workspace"),22));
         }
-        prompt=new EditText(this);prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+        prompt=privateEditor();prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         prompt.setFilters(new android.text.InputFilter[]{workspaceLimit(50000)});prompt.setHint(tr("무엇을 같이 해볼까요?","What would you like to do?"));prompt.setText(local("draft"));prompt.setMinLines(split?8:4);prompt.setMaxLines(16);
         prompt.setGravity(Gravity.TOP);prompt.setPadding(dp(16),dp(16),dp(16),dp(16));prompt.setBackground(shape(card,0));LinearLayout.LayoutParams draftBox=new LinearLayout.LayoutParams(-1,-2);draftBox.setMargins(0,dp(4),0,dp(4));root.addView(prompt,draftBox);watchDraft(prompt);
         TextView send=action(tr("요청 복사하고 AI 열기   ↗","Copy and open AI   ↗"),()->{
@@ -2524,9 +2532,9 @@ public class MainActivity extends Activity {
             if(restored==null?codes[i].equals(saved[0]):i==restored.choice)options.check(item.getId());
         }
         panel.addView(options);
-        EditText note=new EditText(this);
-        note.setSaveEnabled(false);note.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        note.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        EditText note=privateEditor();
+
+
         note.setHint(tr("이유 (선택, 200자)","Reason (optional, 200 characters)"));
         note.setTextColor(fg);note.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         note.setSingleLine(true);note.setFilters(new android.text.InputFilter[]{workspaceLimit(200)});
