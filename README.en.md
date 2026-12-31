@@ -138,6 +138,10 @@ apksigner verify --print-certs AIHub-1.0.0.apk
 
 </div>
 
+AIHub-1.0.0.apk SHA-256
+
+`43cffb3dcc64fd6d72a5af1e4143b46cb56ca3a259baff5252cca43201739a95`
+
 Signing certificate SHA-256
 
 <div align="left">
