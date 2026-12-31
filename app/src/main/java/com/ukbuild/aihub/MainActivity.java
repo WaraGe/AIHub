@@ -395,11 +395,35 @@ public class MainActivity extends Activity {
         void restoreRange(PendingEdit saved){
             restoring=saved;
             requestFocus();
-            if(hasWindowFocus())applyRange();
+            if(hasWindowFocus())scheduleRange();
         }
-        private void applyRange(){
-            PendingEdit saved=restoring;restoring=null;
-            if(saved!=null&&saved.text.contentEquals(getText()))setSelection(saved.start,saved.end);
+        private void scheduleRange(){
+            PendingEdit saved=restoring;
+            if(saved==null)return;
+            // Wait for the new window's focus and first layout to finish.
+            postOnAnimation(()->{
+                if(restoring!=saved||!isAttachedToWindow()||!hasWindowFocus()||!isFocused())return;
+                restoring=null;
+                if(saved.text.contentEquals(getText()))setSelection(saved.start,saved.end);
+            });
+        }
+        @Override public boolean onTouchEvent(MotionEvent event){
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){restoring=null;leaving=null;}
+            return super.onTouchEvent(event);
+        }
+        @Override public boolean onKeyDown(int key,KeyEvent event){
+            restoring=null;leaving=null;
+            return super.onKeyDown(key,event);
+        }
+        // TextView may finish selection mode before the Activity is paused.
+        @Override protected void onFocusChanged(boolean focused,int direction,Rect rect){
+            if(!focused&&isAttachedToWindow())rememberRange();
+            super.onFocusChanged(focused,direction,rect);
+            if(focused&&hasWindowFocus()){leaving=null;scheduleRange();}
+        }
+        @Override protected void onVisibilityChanged(View view,int visibility){
+            if(visibility!=VISIBLE&&isAttachedToWindow())rememberRange();
+            super.onVisibilityChanged(view,visibility);
         }
         void rememberRange(){
             if(leaving==null&&hasSelection())leaving=new PendingEdit(this);
@@ -413,7 +437,7 @@ public class MainActivity extends Activity {
         @Override public void onWindowFocusChanged(boolean focused){
             if(!focused)rememberRange();
             super.onWindowFocusChanged(focused);
-            if(focused){leaving=null;applyRange();}
+            if(focused){leaving=null;scheduleRange();}
         }
     }
     private static final class PendingEdit {

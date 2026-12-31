@@ -1214,6 +1214,9 @@ try:
     result=shell("am","instrument","-w","-e","mode","draft","com.ukbuild.testreceiver/.PasteCheck")
     assert "draft=verified" in result,result
     click("Unsaved99",False)
+    result=shell("am","instrument","-w","-e","mode","range","com.ukbuild.testreceiver/.PasteCheck")
+    assert "range=verified" in result,result
+    print("PASS selection before first resize",flush=True)
     for size in ("1200x1840","1280x1920"):
         shell("wm","size",size)
         time.sleep(1.2)
