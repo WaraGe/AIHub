@@ -1218,11 +1218,20 @@ try:
     assert "range=verified" in result,result
     print("PASS selection before first resize",flush=True)
     for size in ("1200x1840","1280x1920"):
-        shell("wm","size",size)
+        if size=="1200x1840":
+            # Observe recreation continuously, before any uiautomator dump can intervene.
+            trace=shell("am","instrument","-w","-e","mode","trace","com.ukbuild.testreceiver/.PasteCheck")
+            print("Resize probe",trace,flush=True)
+            (output/"resize.txt").write_text(trace)
+        else:
+            shell("wm","size",size)
         time.sleep(1.2)
         click("Unsaved99",False)
         assert reply_editor_text()=="Unsaved99"
         result=shell("am","instrument","-w","-e","mode","range","com.ukbuild.testreceiver/.PasteCheck")
+        print("Post-dump range",size,result,flush=True)
+        if size=="1200x1840":
+            assert "trace=verified" in trace,trace
         assert "range=verified" in result,result
     print("PASS unsaved reply and selection through repeated resize",flush=True)
     shell("am","start","-W","-a","android.intent.action.SEND","-t","text/plain","--es","android.intent.extra.TEXT","FreshReply66","-n",pkg+"/.Share")

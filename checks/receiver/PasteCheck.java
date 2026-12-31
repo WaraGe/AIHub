@@ -32,13 +32,55 @@ public final class PasteCheck extends Instrumentation {
 
     @Override public void onStart() {
         Bundle result=new Bundle();
-        String stage="editor";
+        String requestedMode=mode; String stage="editor";
         try {
             // The IME can become the active window while the dialog owns input focus.
             android.app.UiAutomation ui=getUiAutomation();
             android.accessibilityservice.AccessibilityServiceInfo info=ui.getServiceInfo();
             info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             ui.setServiceInfo(info);
+            if ("trace".equals(mode)) {
+                // Only test-fixture event types, window IDs and offsets, never text.
+                StringBuffer events=new StringBuffer();
+                ui.setOnAccessibilityEventListener(e->{
+                    if (!"com.ukbuild.aihub".equals(String.valueOf(e.getPackageName()))) return;
+                    if (events.length()>512) return;
+                    int kind=e.getEventType();
+                    if (kind==android.view.accessibility.AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED)
+                        events.append(" S"+e.getWindowId()+"("+e.getFromIndex()+","+e.getToIndex()+")");
+                    else if (kind==android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+                        events.append(" W"+e.getWindowId());
+                });
+                mode="range";
+                AccessibilityNodeInfo before=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                stage="before";
+                if (!reply(before)||before.getTextSelectionStart()!=2||before.getTextSelectionEnd()!=7) return;
+                int oldWindow=before.getWindowId();
+                result.putInt("oldWindow",oldWindow);
+                stage="resize";
+                try (java.io.InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                        ui.executeShellCommand("wm size 1200x1840"))) {
+                    while(in.read()!=-1){}
+                } catch(java.io.IOException failure){return;}
+                long until=SystemClock.uptimeMillis()+3500;
+                while(SystemClock.uptimeMillis()<until){
+                    SystemClock.sleep(100);
+                    AccessibilityNodeInfo probe=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                    if(reply(probe)&&probe.getWindowId()!=oldWindow&&probe.refresh()&&reply(probe)){
+                        result.putInt("newWindow",probe.getWindowId());
+                        result.putString("firstRange",probe.getTextSelectionStart()+"-"+probe.getTextSelectionEnd());
+                        break;
+                    }
+                }
+                SystemClock.sleep(1200);
+                AccessibilityNodeInfo after=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                result.putString("events",events.toString());
+                stage="after";
+                if (!reply(after)||!after.refresh()||!reply(after)||after.getWindowId()==oldWindow) return;
+                stage="observed-"+after.getTextSelectionStart()+"-"+after.getTextSelectionEnd();
+                if(after.getTextSelectionStart()==2&&after.getTextSelectionEnd()==7) stage="verified";
+                return;
+            }
             AccessibilityNodeInfo edit=null;
             long deadline=SystemClock.uptimeMillis()+4500;
             do {
@@ -103,7 +145,7 @@ public final class PasteCheck extends Instrumentation {
             }
             stage="verified";
         } finally {
-            result.putString(mode,stage);
+            result.putString(requestedMode,stage);
             finish("verified".equals(stage)?-1:0,result);
         }
     }

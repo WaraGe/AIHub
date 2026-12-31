@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · match the test receiver SEND action and MIME on Android 13
+# Last device recheck · trace selection across resize before the first UI dump
