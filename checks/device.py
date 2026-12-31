@@ -1223,6 +1223,7 @@ try:
             trace=shell("am","instrument","-w","-e","mode","trace","com.ukbuild.testreceiver/.PasteCheck")
             print("Resize probe",trace,flush=True)
             (output/"resize.txt").write_text(trace)
+            assert "trace=before-" not in trace and "trace=resize" not in trace,trace
         else:
             shell("wm","size",size)
         time.sleep(1.2)

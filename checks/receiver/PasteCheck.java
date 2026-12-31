@@ -30,6 +30,26 @@ public final class PasteCheck extends Instrumentation {
         return null;
     }
 
+    // A newly connected service may see the IME or no focused node yet.
+    // Wait for the editor, never for a preferred selection.
+    private AccessibilityNodeInfo awaitEditor(android.app.UiAutomation ui) {
+        long deadline=SystemClock.uptimeMillis()+4500;
+        do {
+            AccessibilityNodeInfo edit=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (!reply(edit)) edit=find(ui.getRootInActiveWindow());
+            if (edit==null) {
+                for (android.view.accessibility.AccessibilityWindowInfo window:ui.getWindows()) {
+                    if (window.getType()!=android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                    edit=find(window.getRoot());
+                    if (edit!=null) break;
+                }
+            }
+            if (edit!=null && edit.refresh() && reply(edit)) return edit;
+            SystemClock.sleep(200);
+        } while (SystemClock.uptimeMillis()<deadline);
+        return null;
+    }
+
     @Override public void onStart() {
         Bundle result=new Bundle();
         String requestedMode=mode; String stage="editor";
@@ -52,8 +72,10 @@ public final class PasteCheck extends Instrumentation {
                         events.append(" W"+e.getWindowId());
                 });
                 mode="range";
-                AccessibilityNodeInfo before=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                stage="before";
+                AccessibilityNodeInfo before=awaitEditor(ui);
+                stage="before-no-editor";
+                if (before==null) return;
+                stage="before-"+before.getTextSelectionStart()+"-"+before.getTextSelectionEnd();
                 if (!reply(before)||before.getTextSelectionStart()!=2||before.getTextSelectionEnd()!=7) return;
                 int oldWindow=before.getWindowId();
                 result.putInt("oldWindow",oldWindow);
@@ -73,7 +95,7 @@ public final class PasteCheck extends Instrumentation {
                     }
                 }
                 SystemClock.sleep(1200);
-                AccessibilityNodeInfo after=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                AccessibilityNodeInfo after=awaitEditor(ui);
                 result.putString("events",events.toString());
                 stage="after";
                 if (!reply(after)||!after.refresh()||!reply(after)) return;
@@ -82,24 +104,7 @@ public final class PasteCheck extends Instrumentation {
                 if(after.getTextSelectionStart()==2&&after.getTextSelectionEnd()==7) stage="verified";
                 return;
             }
-            AccessibilityNodeInfo edit=null;
-            long deadline=SystemClock.uptimeMillis()+4500;
-            do {
-                AccessibilityNodeInfo focused=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (reply(focused)) { edit=focused; break; }
-                AccessibilityNodeInfo root=ui.getRootInActiveWindow();
-                edit=find(root);
-                if (edit==null) {
-                    for (android.view.accessibility.AccessibilityWindowInfo window:ui.getWindows()) {
-                        if (window.getType()!=android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-                        edit=find(window.getRoot());
-                        if (edit!=null) break;
-                    }
-                }
-                if (edit!=null) break;
-                stage=root==null?"no-root":"editor";
-                SystemClock.sleep(200);
-            } while (SystemClock.uptimeMillis()<deadline);
+            AccessibilityNodeInfo edit=awaitEditor(ui);
             if (edit==null) return;
             if ("range".equals(mode)) {
                 // Observe without focusing or changing selection after recreation.

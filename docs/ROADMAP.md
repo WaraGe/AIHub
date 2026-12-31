@@ -36,6 +36,8 @@
 
 [0.9.9 후보](../notes/0.9.9.md)의 [창 크기 변경 검사](https://github.com/WaraGe/AIHub/actions/runs/52890325749)에서 Android 13·14·15 모두 편집 중인 본문은 남았지만 기존 창에서 선택 범위가 사라졌다. [수정본](https://github.com/WaraGe/AIHub/commit/ec37e4dcf54cd68ef45cac1f95da6e68c32134d4)은 같은 창에서도 선택 복원을 시도한다. 두 차례 크기 변경 후 본문과 선택 범위, 공유로 들어온 새 답변 보호, 취소 후 판단 유지, 임시 작업 종료 시 폐기를 확인한다.
 
+[직전 검사](https://github.com/WaraGe/AIHub/actions/runs/52898068649)에서 Android 13·14는 두 번의 크기 변경과 후속 공유·잠금 검사를 통과했다. Android 15는 첫 변경 직전 별도 검사에서 2~7을 확인했지만, 새 검사 세션이 크기 변경 명령 전에 종료됐다. [Android 접근성 창 조회](https://developer.android.com/reference/android/app/UiAutomation#getWindows())를 이용해 입력 초점 조회가 비어도 앱 창에서 편집기를 찾는다. 편집기가 나타날 때까지만 기다리며 선택 범위를 변경하지 않는다.
+
 다음 검사는 AI별 역할 편집 중 크기를 변경하고 잠금을 해제한 뒤 같은 프로젝트의 같은 AI에서만 초안이 복원되는지 확인하는 것이다. 피클·Muse 실기기에서의 양방향 전달은 별도 검증 항목이다.
 
 기능별로 아래 순서로 검증한다. 재현된 데이터 손실이나 프로젝트 간 혼입을 먼저 수정한다.

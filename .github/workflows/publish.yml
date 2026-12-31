@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · trace selection across resize before the first UI dump
+# Last device recheck · resolve the dialog across interactive windows before resizing
