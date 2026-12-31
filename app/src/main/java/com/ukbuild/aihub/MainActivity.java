@@ -2598,16 +2598,21 @@ public class MainActivity extends Activity {
         final String before,origin;
         final Session owner;
         final PendingEdit pending;
-        final boolean roleEdit;
+        enum Kind { REPLY, ROLE, SUPPLEMENT, BRIEF }
+        final Kind kind;
         AgentEdit(int id,String before,Session owner,String origin){
-            roleEdit=false;
+            kind=Kind.REPLY;
             this.id=id;this.before=before;this.owner=owner;this.origin=origin;pending=null;
         }
         AgentEdit(int id,String savedRole,String origin){
-            roleEdit=true;this.id=id;before=savedRole;owner=null;this.origin=origin;pending=null;
+            kind=Kind.ROLE;this.id=id;before=savedRole;owner=null;this.origin=origin;pending=null;
+        }
+        AgentEdit(Kind kind,int id,String before,String origin){
+            this.kind=kind;this.id=id;this.before=before;this.origin=origin;
+            owner=null;pending=null;
         }
         AgentEdit(AgentEdit original,PendingEdit pending){
-            roleEdit=original.roleEdit;
+            kind=original.kind;
             id=original.id;before=original.before;owner=original.owner;origin=original.origin;
             this.pending=pending;
         }
@@ -2624,7 +2629,11 @@ public class MainActivity extends Activity {
             &&draft.before.equals(get("role"+draft.id,""));
     }
     private void openAgentEditor(AgentEdit draft){
-        if(draft.roleEdit){
+        if(draft.kind==AgentEdit.Kind.SUPPLEMENT||draft.kind==AgentEdit.Kind.BRIEF){
+            openOptionalEditor(draft);
+            return;
+        }
+        if(draft.kind==AgentEdit.Kind.ROLE){
             String conflict=tr("역할이나 프로젝트가 바뀌었습니다. 다시 확인하세요","Role or project changed. Review it again.");
             if(!sameRole(draft)){toast(conflict);return;}
             String initial=draft.pending==null?role(draft.id):draft.pending.text;
@@ -2719,7 +2728,7 @@ public class MainActivity extends Activity {
             }).setNegativeButton(tr("취소","Cancel"),null).create()));
         button(tr("프로젝트 요약","Project brief")+" · "+(local("useBrief").equals("yes")?tr("요청에 포함","Included"):tr("제외","Excluded")),()->{
             choose(tr("프로젝트 요약","Project brief"),new String[]{tr("요약 작성·편집","Edit brief"),tr("요청에 포함","Include in requests"),tr("요청에서 제외","Exclude from requests"),tr("요약 삭제","Delete brief")},i->{
-                if(i==0)editOptionalText(tr("이전 작업 요약","Previous work"),"brief","useBrief",-1);
+                if(i==0)openAgentEditor(new AgentEdit(AgentEdit.Kind.BRIEF,-1,local("brief"),project()));
                 if(i==1){if(local("brief").isEmpty()){toast(tr("요약을 먼저 작성하세요","Write a brief first"));return;}
                     display(dialog(tr("이 내용을 모든 일반 요청에 포함할까요?","Include this in all project requests?")).setMessage(local("brief")).setPositiveButton(tr("포함","Include"),(d,n)->{local("useBrief","yes");show();}).setNegativeButton(tr("취소","Cancel"),null).create());}
                 if(i==2){local("useBrief","");show();}
@@ -2739,20 +2748,29 @@ public class MainActivity extends Activity {
         button(tr("유지할 조건 · 전달 전 초안 확인","Required lines · check draft before handoff"),this::manageConditions);
         archive("star",tr("즐겨찾기","Favorites"));archive("recent",tr("복사 기록","History"));
     }
-    private void editOptionalText(String heading,String field,String enabled,int agent){
-        String owner=project(),before=local(field);
-        edit(heading,before,true,input->{
+    private boolean sameOptional(AgentEdit draft,String field){
+        return !locked&&session==null&&draft.origin.equals(project())
+            &&(draft.kind==AgentEdit.Kind.BRIEF||agents(false).contains(draft.id))
+            &&draft.before.equals(local(field));
+    }
+    private void openOptionalEditor(AgentEdit draft){
+        boolean brief=draft.kind==AgentEdit.Kind.BRIEF;
+        String field=brief?"brief":"extraDraft"+draft.id;
+        String enabled=brief?"useBrief":"useExtra"+draft.id;
+        if(!sameOptional(draft,field))return;
+        String heading=brief?tr("이전 작업 요약","Previous work"):displayProject()+" · "+name(draft.id);
+        String initial=draft.pending==null?draft.before:draft.pending.text;
+        edit(heading,initial,true,input->{
             if(input.length()>5000){toast(tr("최대 5천 자입니다","Limit is 5,000 characters"));return false;}
-            if(locked||session!=null||!owner.equals(project())||!before.equals(local(field)))return false;
-            if(agent>=0&&!agents(false).contains(agent))return false;
-            if(!input.equals(before))p.edit().putString(key(field),input).remove(key(enabled)).apply();
+            if(!sameOptional(draft,field))return false;
+            if(!input.equals(draft.before))p.edit().putString(key(field),input).remove(key(enabled)).apply();
             return true;
-        },null,true);
+        },null,true,draft);
     }
     void supplements(){
         if(session!=null)return;
         pick(false,id->{
-            String field="extraDraft"+id, enabled="useExtra"+id;
+            String origin=project(),field="extraDraft"+id, enabled="useExtra"+id;
             String value=local(field);
             String heading=displayProject()+" · "+name(id);
             choose(heading,new String[]{
@@ -2762,7 +2780,7 @@ public class MainActivity extends Activity {
                 tr("요청 미리보기","Preview request"),
                 tr("보충 초안 삭제","Delete supplement")
             },option->{
-                if(option==0)editOptionalText(heading,field,enabled,id);
+                if(option==0)openAgentEditor(new AgentEdit(AgentEdit.Kind.SUPPLEMENT,id,value,origin));
                 if(option==1){
                     if(value.isEmpty()){toast(tr("보충 초안을 먼저 작성하세요","Write a supplement first"));return;}
                     display(dialog(heading).setMessage(tr("이 프로젝트에서 이 AI용으로 만든 요청에 아래 내용을 덧붙입니다. 외부 공유 시에도 포함됩니다.\n\n","Append to this service’s requests in this project, including external sharing.\n\n")+value)

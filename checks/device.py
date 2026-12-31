@@ -496,6 +496,13 @@ try:
     time.sleep(.8)
     shell("input","text","OnlyForFixture43")
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    for size in ("1550x800","1280x1920"):
+        shell("wm","size",size)
+        time.sleep(1.2)
+        assert shell("wm","size").strip().splitlines()[-1].split()[-1]==size
+        click("OnlyForFixture43",False)
+        assert role_field().get("text")=="OnlyForFixture43"
+    print("PASS unsaved supplement after landscape and portrait",flush=True)
     click("저장")
     click("AI별 보충 초안")
     click("Pickle")
@@ -730,6 +737,13 @@ try:
     time.sleep(.8)
     shell("input","text","Brief28")
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    for size in ("1550x800","1280x1920"):
+        shell("wm","size",size)
+        time.sleep(1.2)
+        assert shell("wm","size").strip().splitlines()[-1].split()[-1]==size
+        click("Brief28",False)
+        assert role_field().get("text")=="Brief28"
+    print("PASS unsaved project brief after landscape and portrait",flush=True)
     click("저장")
     for include in [False,True]:
         if include:
