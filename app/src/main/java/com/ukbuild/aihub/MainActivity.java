@@ -1327,6 +1327,7 @@ public class MainActivity extends Activity {
         return editor;
     }
     private void protectInput(EditText editor){
+        editor.setId(View.generateViewId());
         editor.setSaveEnabled(false);
         editor.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         if(Build.VERSION.SDK_INT>=29)
@@ -1931,6 +1932,8 @@ public class MainActivity extends Activity {
         for(int i=0;i<labels.length;i++)labels[i]=found.get(ids.get(i))+(launchable.contains(ids.get(i))?"":tr(" · 공유 전용"," · Share only"))+"\n"+ids.get(i);
         LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(1);
         EditText search=privateEditor();search.setSingleLine(true);
+        search.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            |android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setHint(tr("앱 이름 또는 패키지 검색","Search app or package"));
         search.setTextColor(fg);search.setHintTextColor(fg);
         search.setPadding(dp(18),dp(12),dp(18),dp(12));wrapper.addView(search);
@@ -1966,10 +1969,19 @@ public class MainActivity extends Activity {
             public void afterTextChanged(android.text.Editable t){}
         });
         sharing.setOnCheckedChangeListener((button,checked)->filter.run());
+        Runnable finishQuery=()->{
+            if(!search.isAttachedToWindow())return;
+            search.clearComposingText();
+            search.getText().clear();
+            android.view.inputmethod.InputMethodManager keyboard=getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if(keyboard!=null && search.hasFocus())keyboard.restartInput(search);
+            search.clearFocus();
+        };
+        picker.setOnCancelListener(ignored->finishQuery.run());
         filter.run();display(picker);
         list.setOnItemClickListener((parent,view,position,rowId)->{
             if(position<0||position>=filtered.size())return;
-            String id=filtered.get(position);picker.dismiss();
+            String id=filtered.get(position);finishQuery.run();picker.dismiss();
 
             boolean canOpen=launcher(id)!=null,canShare=accepts(id);
             if(!canOpen&&!canShare){toast(tr("앱을 실행할 수 없습니다","App unavailable"));return;}
