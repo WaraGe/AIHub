@@ -390,6 +390,41 @@ try:
     print("PASS preserve rewritten clipboard and review both items",flush=True)
     shell("am","start","-W",*receiver_args,"--ez","shareOnly","true")
     click("AI 관리")
+    def open_first_role():
+        # Matching any default role can hide an unintended save to the first AI.
+        click("역할   ·   ",False)
+        rows=[n for n in ET.parse(output/"last.xml").iter("node")
+              if n.get("package")==pkg and n.get("text","").startswith("역할   ·   ")]
+        assert rows and rows[0].get("text")=="역할   ·   자유 역할"
+        left,top,right,bottom=map(int,re.findall(r"\d+",rows[0].get("bounds")))
+        shell("input","tap",(left+right)//2,(top+bottom)//2)
+    open_first_role()
+    click("AI 역할",False)
+    def role_field():
+        fields=[n for n in ET.parse(output/"last.xml").iter("node")
+                if n.get("package")==pkg and n.get("class")=="android.widget.EditText"]
+        assert len(fields)==1
+        return fields[0]
+    role_original=role_field().get("text")
+    x,y,r,b=map(int,re.findall(r"\d+",role_field().get("bounds")))
+    shell("input","tap",(x+r)//2,(y+b)//2)
+    time.sleep(.6)
+    shell("input","text","RoleDraft100")
+    if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("RoleDraft100",False)
+    role_pending=role_field().get("text")
+    for size in ("1200x1840","1550x800","1280x1920"):
+        shell("wm","size",size)
+        time.sleep(1.2)
+        assert shell("wm","size").strip().splitlines()[-1].split()[-1]==size
+        click("RoleDraft100",False)
+        assert role_field().get("text")==role_pending
+    click("취소")
+    open_first_role()
+    click("AI 역할",False)
+    assert role_field().get("text")==role_original=="자유 역할"
+    click("취소")
+    print("PASS role editor across resize and orientation changes, cancel keeps original",flush=True)
     click("Pickle · 앱 연결")
     click("설치된 앱 선택")
     click("텍스트 공유 지원 앱만")

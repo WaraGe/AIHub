@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
-            incoming=state.preview;resumeEdit=state.edit;resumeReply=state.reply;resumeDecision=state.decision;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;attachmentService=state.attachmentService;
+            incoming=state.preview;resumeEdit=state.edit;resumeAgent=state.agentEdit;resumeDecision=state.decision;fileRead=state.fileRead;pendingExport=state.pendingExport;readProject=state.readProject;pendingShare=state.pendingShare;attachmentProject=state.attachmentProject;attachmentService=state.attachmentService;
             lastTarget=state.target;lastTime=state.time;lastProject=state.project;
         }
         if(b!=null)page=b.getInt("page");
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
             if(b==null)receive(getIntent());
             return;
         }
-        resumeReplyEditor();
+        resumeAgentEditor();
         resumeDecisionEditor();
         if(b==null)receive(getIntent());
         else{
@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
         for(AlertDialog d:new ArrayList<>(hiddenByLock))
             if(activeDialogs.contains(d)&&d.getWindow().getDecorView().isAttachedToWindow())d.show();
         hiddenByLock.clear();
-        resumeReplyEditor();
+        resumeAgentEditor();
         resumeDecisionEditor();
         if(resultKind!=0){
             int request=resultKind;resultKind=0;
@@ -233,12 +233,12 @@ public class MainActivity extends Activity {
             .setNegativeButton(tr("취소","Cancel"),null).create());
     }
     @Override protected void onPause(){
-        if(editingReply!=null)editingReply.rememberRange();
+        if(editingAgent!=null)editingAgent.rememberRange();
         save();super.onPause();
     }
     @Override protected void onResume(){
         super.onResume();
-        if(editingReply!=null&&editingReply.hasWindowFocus())editingReply.leaving=null;
+        if(editingAgent!=null&&editingAgent.hasWindowFocus())editingAgent.leaving=null;
     }
     String incoming;
     final ArrayDeque<String> pendingTexts=new ArrayDeque<>();
@@ -1430,7 +1430,7 @@ public class MainActivity extends Activity {
     void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing){
         edit(title,old,multi,fun,error,preserveSpacing,null);
     }
-    void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing,ReplyEdit reply){
+    void edit(String title,String old,boolean multi,Input fun,String error,boolean preserveSpacing,AgentEdit draft){
         DraftField e=new DraftField();
         if(session!=null){
             e.setSaveEnabled(false);
@@ -1440,15 +1440,15 @@ public class MainActivity extends Activity {
         e.setTextColor(fg);e.setFilters(new android.text.InputFilter[]{workspaceLimit(multi?50000:500)});e.setSingleLine(!multi);e.setMaxLines(multi?10:1);e.setText(old);
         e.setPadding(dp(24),dp(16),dp(24),dp(16));
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
-        if(reply!=null){
+        if(draft!=null){
             e.setSaveEnabled(false);
             e.trackSelectionToolbar();
-            editingReply=e;activeReply=reply;
-            d.setOnDismissListener(ignored->{if(editingReply==e){editingReply=null;activeReply=null;}});
+            editingAgent=e;activeAgent=draft;
+            d.setOnDismissListener(ignored->{if(editingAgent==e){editingAgent=null;activeAgent=null;}});
         }
         display(d);
-        if(reply!=null&&reply.pending!=null){
-            e.restoreRange(reply.pending);
+        if(draft!=null&&draft.pending!=null){
+            e.restoreRange(draft.pending);
         }
         d.getButton(-1).setOnClickListener(v->{
             String raw=e.getText().toString();
@@ -1485,7 +1485,7 @@ public class MainActivity extends Activity {
     static final class Retained {
         Comparison comparison;
         PendingEdit edit;
-        ReplyEdit reply;
+        AgentEdit agentEdit;
         DecisionEdit decision;
         FileRead fileRead;
         ProjectExport pendingExport;
@@ -1505,8 +1505,8 @@ public class MainActivity extends Activity {
         state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
         state.decision=captureDecision==null?resumeDecision:captureDecision.get();
-        state.reply=editingReply!=null&&editingReply.isAttachedToWindow()
-            ?new ReplyEdit(activeReply,editingReply.snapshot()):resumeReply;
+        state.agentEdit=editingAgent!=null&&editingAgent.isAttachedToWindow()
+            ?new AgentEdit(activeAgent,editingAgent.snapshot()):resumeAgent;
         state.queued=new ArrayDeque<>(pendingTexts);
         if(incoming!=null)state.edit=editingShare!=null&&editingShare.isAttachedToWindow()
             ?new PendingEdit(editingShare):resumeEdit;
@@ -2593,31 +2593,51 @@ public class MainActivity extends Activity {
             .setPositiveButton(tr("복사","Copy"),deliver).create());
     }
     // Never retain a view, a dialog callback or an Activity across window changes.
-    private static final class ReplyEdit {
+    private static final class AgentEdit {
         final int id;
         final String before,origin;
         final Session owner;
         final PendingEdit pending;
-        ReplyEdit(int id,String before,Session owner,String origin){
+        final boolean roleEdit;
+        AgentEdit(int id,String before,Session owner,String origin){
+            roleEdit=false;
             this.id=id;this.before=before;this.owner=owner;this.origin=origin;pending=null;
         }
-        ReplyEdit(ReplyEdit original,PendingEdit pending){
+        AgentEdit(int id,String savedRole,String origin){
+            roleEdit=true;this.id=id;before=savedRole;owner=null;this.origin=origin;pending=null;
+        }
+        AgentEdit(AgentEdit original,PendingEdit pending){
+            roleEdit=original.roleEdit;
             id=original.id;before=original.before;owner=original.owner;origin=original.origin;
             this.pending=pending;
         }
     }
-    private ReplyEdit activeReply,resumeReply;
-    private DraftField editingReply;
-    private void resumeReplyEditor(){
-        if(locked||resumeReply==null)return;
-        ReplyEdit reply=resumeReply;resumeReply=null;
-        openReplyEditor(reply);
+    private AgentEdit activeAgent,resumeAgent;
+    private DraftField editingAgent;
+    private void resumeAgentEditor(){
+        if(locked||resumeAgent==null)return;
+        AgentEdit draft=resumeAgent;resumeAgent=null;
+        openAgentEditor(draft);
     }
-    private void openReplyEditor(ReplyEdit reply){
-        if(locked||session!=reply.owner||!reply.origin.equals(project())||!agents(false).contains(reply.id))return;
-        String initial=reply.pending==null?reply.before:reply.pending.text;
-        edit(name(reply.id),initial,true,s->saveEditedReply(reply.id,reply.before,s,reply.owner,reply.origin),
-            tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen."),true,reply);
+    private boolean sameRole(AgentEdit draft){
+        return !locked&&session==null&&draft.origin.equals(project())&&agents(false).contains(draft.id)
+            &&draft.before.equals(get("role"+draft.id,""));
+    }
+    private void openAgentEditor(AgentEdit draft){
+        if(draft.roleEdit){
+            String conflict=tr("역할이나 프로젝트가 바뀌었습니다. 다시 확인하세요","Role or project changed. Review it again.");
+            if(!sameRole(draft)){toast(conflict);return;}
+            String initial=draft.pending==null?role(draft.id):draft.pending.text;
+            edit(tr("AI 역할","AI role"),initial,false,value->{
+                if(!sameRole(draft))return false;
+                put("role"+draft.id,value);return true;
+            },conflict,false,draft);
+            return;
+        }
+        if(locked||session!=draft.owner||!draft.origin.equals(project())||!agents(false).contains(draft.id))return;
+        String initial=draft.pending==null?draft.before:draft.pending.text;
+        edit(name(draft.id),initial,true,s->saveEditedReply(draft.id,draft.before,s,draft.owner,draft.origin),
+            tr("답변이나 작업이 바뀌었습니다. 편집 내용을 복사한 뒤 다시 여세요","Reply or workspace changed. Copy your edits and reopen."),true,draft);
     }
     void review(){
         List<Integer> reviewOrder=session==null?route():Collections.emptyList();
@@ -2635,7 +2655,7 @@ public class MainActivity extends Activity {
             if(!selected(i)&&answer.isEmpty()&&!reviewOrder.contains(i))continue;
             Session editSession=session;
             String editProject=project();
-            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->openReplyEditor(new ReplyEdit(i,answer,editSession,editProject)));
+            button(name(i)+(answer.isEmpty()?tr(" 답변 입력"," · Add reply"):tr(" 답변 편집"," · Edit reply")),()->openAgentEditor(new AgentEdit(i,answer,editSession,editProject)));
             if(answer.isEmpty())continue;
             TextView body=label(answer,16);body.setTextIsSelectable(true);body.setBackground(shape(card,0));root.addView(body);
             LinearLayout l=row();
@@ -2811,7 +2831,7 @@ public class MainActivity extends Activity {
         }));
         for(int i:agents(false)){
             root.addView(heading(name(i),20));
-            button(tr("역할   ·   ","Role   ·   ")+role(i),()->edit(tr("AI 역할","AI role"),role(i),false,s->{put("role"+i,s);return true;}));
+            button(tr("역할   ·   ","Role   ·   ")+role(i),()->openAgentEditor(new AgentEdit(i,get("role"+i,""),project())));
             button(tr("연결 방식","Connection")+" · "+destination(i),()->appSettings(i));
             button(url(i).isEmpty()?tr("연결 주소 등록","Set address"):url(i),()->edit(tr("HTTPS 주소","HTTPS address"),url(i),false,s->{if(!valid(s))return false;updateDestination(i,"",s);return true;}));
             if(!url(i).equals(i<6?links[i]:"")&&i<6)button(tr("기본 주소 복원","Restore default"),()->{updateDestination(i,pkg(i),links[i]);show();});
