@@ -391,7 +391,31 @@ public class MainActivity extends Activity {
     // Keep only the current editor's in-memory range, never its view in Retained.
     private final class DraftField extends EditText {
         private PendingEdit leaving,restoring;
+        private PendingEdit closingSelection;
         DraftField(){super(MainActivity.this);}
+        void trackSelectionToolbar(){
+            setCustomSelectionActionModeCallback(new ActionMode.Callback(){
+                private boolean used;
+                public boolean onCreateActionMode(ActionMode mode,Menu menu){
+                    used=false;closingSelection=null;return true;
+                }
+                public boolean onPrepareActionMode(ActionMode mode,Menu menu){return false;}
+                public boolean onActionItemClicked(ActionMode mode,MenuItem item){
+                    used=true;closingSelection=null;
+                    return false;
+                }
+                public void onDestroyActionMode(ActionMode mode){
+                    // Editor may collapse to the end immediately after this callback,
+                    // before focus, visibility or Activity lifecycle events arrive.
+                    if(used||!hasSelection())return;
+                    PendingEdit before=new PendingEdit(DraftField.this);
+                    closingSelection=before;
+                    postDelayed(()->{
+                        if(closingSelection==before)closingSelection=null;
+                    },500);
+                }
+            });
+        }
         void restoreRange(PendingEdit saved){
             restoring=saved;
             requestFocus();
@@ -408,11 +432,11 @@ public class MainActivity extends Activity {
             });
         }
         @Override public boolean onTouchEvent(MotionEvent event){
-            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){restoring=null;leaving=null;}
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){restoring=null;leaving=null;closingSelection=null;}
             return super.onTouchEvent(event);
         }
         @Override public boolean onKeyDown(int key,KeyEvent event){
-            restoring=null;leaving=null;
+            restoring=null;leaving=null;closingSelection=null;
             return super.onKeyDown(key,event);
         }
         // TextView may finish selection mode before the Activity is paused.
@@ -426,9 +450,13 @@ public class MainActivity extends Activity {
             super.onVisibilityChanged(view,visibility);
         }
         void rememberRange(){
-            if(leaving==null&&hasSelection())leaving=new PendingEdit(this);
+            if(leaving!=null)return;
+            if(hasSelection())leaving=new PendingEdit(this);
+            else if(closingSelection!=null&&closingSelection.end==getSelectionEnd()
+                    &&closingSelection.text.contentEquals(getText()))leaving=closingSelection;
         }
         PendingEdit snapshot(){
+            rememberRange();
             PendingEdit live=new PendingEdit(this);
             if(restoring!=null&&restoring.text.equals(live.text))return restoring;
             return leaving!=null&&leaving.text.equals(live.text)&&live.start==live.end
@@ -1380,6 +1408,7 @@ public class MainActivity extends Activity {
         AlertDialog d=dialog(title).setView(e).setNegativeButton(tr("취소","Cancel"),null).setPositiveButton(tr("저장","Save"),null).create();
         if(reply!=null){
             e.setSaveEnabled(false);
+            e.trackSelectionToolbar();
             editingReply=e;activeReply=reply;
             d.setOnDismissListener(ignored->{if(editingReply==e){editingReply=null;activeReply=null;}});
         }
