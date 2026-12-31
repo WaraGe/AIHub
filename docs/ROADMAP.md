@@ -1,5 +1,16 @@
 # AIHub 개발 계획
 
+## 1.0 안정판 · 2026-12-31
+
+[1.0.0](https://github.com/WaraGe/AIHub/releases/tag/v1.0.0) 기준 커밋은 4eb4dab9다. [자동 검사 142개](https://github.com/WaraGe/AIHub/actions/runs/52937320820)와 [Android 13·14·15 검사 및 서명 확인](https://github.com/WaraGe/AIHub/actions/runs/52937569413)이 통과했다. 다음 점검은 이 커밋과 실행 52937569413 이후의 변경부터 확인한다. 안정판 패치는 보안 문제와 재현된 결함에 한정한다.
+
+- [이전 실패](https://github.com/WaraGe/AIHub/actions/runs/52933287971)를 재현하려면 설치 앱에서 testreceiver를 검색해 00 Share Receiver를 Pickle에 연결한다. 답변을 공유받고 프로젝트를 전환한 뒤 기본 프로젝트의 보충 초안에 OnlyForFixture43을 입력한다. 창을 1550×800, 1280×1920 순으로 바꿔도 정확히 16자가 남아야 한다. 세 환경에서 통과했다. [입력란 식별자](https://developer.android.com/reference/android/view/inputmethod/EditorInfo#fieldId)와 [키보드 입력 재시작](https://developer.android.com/reference/android/view/inputmethod/InputMethodManager#restartInput(android.view.View))을 함께 검토했다.
+- 다음 수동 검사는 한글 조합 중 검색 취소 후 다른 프로젝트에서 편집하는 경우다. [조합 완료 순서에 관한 타 환경 보고](https://github.com/anomalyco/opentui/issues/942#issuecomment-5401388414)는 참고 자료다. AIHub에서 같은 증상은 확인되지 않았다.
+- 임시 작업의 저장 경계는 [Open WebUI 검증 댓글](https://github.com/open-webui/open-webui/issues/31633#issuecomment-5908517910), [ChatGPT](https://help.openai.com/en/articles/8914046-temporary-chat-faq), [Gemini](https://support.google.com/gemini/answer/13275745)를 참고했다. 임시 작업 중 잠금과 공유 복귀를 검사했다. [화면 보호](https://support.signal.org/hc/en-us/articles/360043469312-Screen-Security)는 Android 13·14에서 창 플래그, 15에서 캡처 이미지로 검사했다. 제조사별 최근 앱 화면은 미검증이다. [클립보드](https://github.com/bitwarden/android/issues/2067)는 후속 복사본 보존을 검사했다. 키보드 기록 삭제는 보장하지 않는다.
+- 태블릿 분할 화면에서 긴 답변 비교와 AI별 초안 격리, 이미지·PDF 전달, 생체인증 센서, [피클](https://play.google.com/store/apps/details?id=com.pickle.client)과 [Muse](https://about.fb.com/ko/news/2026/12/meta-muse-launch-in-korea/) 양방향 전달은 실기기 확인 대상으로 남긴다. 테스트 앱 및 PIN 결과와 구분한다. [인수인계 제안](https://github.com/WaraGe/AIHub/issues/1)은 기능 확장 검토 대상으로 유지한다.
+
+## 이전 검사 기록
+
 [0.8.1](https://github.com/WaraGe/AIHub/actions/runs/52613486198)과 [0.8.2](https://github.com/WaraGe/AIHub/actions/runs/52633224197)는 Android 13·14·15에서 통과했다. 임시 종료 중 추가한 공유 글과 일반 초안 유지, 종료 후 검색·내보내기 제외를 확인했다. 보호 화면은 13·14에서 창의 SECURE 플래그, 15에서 캡처 이미지 명암을 검사했다. 제조사별 최근 앱 미리보기는 별도 확인이 필요하다.
 
 [0.8.3 기기 검사](https://github.com/WaraGe/AIHub/actions/runs/52651290018)에서 세 버전 모두 검토 중 초안 변경 시 이전 요청을 전달하지 않고 외부에서 복사한 글을 보존했다.

@@ -6,7 +6,7 @@
 
 <h3 align="center">여러 AI의 답변을 한 프로젝트에서 비교하세요.</h3>
 
-**0.10.0** · AI 역할을 쓰다가 창 크기를 바꾸거나 화면을 돌려도 입력이 유지됩니다. 취소하면 기존 역할이 그대로 남습니다. [변경 기록](notes/0.10.0.md) · [개발 계획](docs/ROADMAP.md)
+**1.0.0 정식판** · 화면을 돌려도 편집 중인 AI별 보충 초안과 프로젝트 요약이 유지됩니다. 앱 검색어가 초안에 섞이던 문제도 수정했습니다. [변경 기록](notes/1.0.0.md) · [개발 계획](docs/ROADMAP.md)
 
 **한국어** · [English](README.en.md)
 
@@ -15,7 +15,7 @@
   AI마다 역할을 지정하고, 첫 답변을 다른 AI에 전달해 검토할 수 있습니다.
 </p>
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v0.10.0/AIHub-0.10.0.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-0.10.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v1.0.0/AIHub-1.0.0.apk"><img alt="APK 다운로드" src="https://img.shields.io/badge/Download_APK-1.0.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 <p align="center">
@@ -67,7 +67,7 @@ Android 9 이상에서 [최신 릴리스](https://github.com/WaraGe/AIHub/releas
 
 </div>
 
-AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않습니다. 연결 앱 목록은 기기 안에서만 사용합니다. Android 15 에뮬레이터에서 Pickle 항목에 별도 테스트 앱을 연결해 실행, 텍스트 수신, 응답 공유 및 저장을 확인했습니다. 실제 피클·Muse 앱 자체는 테스트하지 않았습니다. 실제 서비스의 공유 지원은 버전과 기기에 따라 다릅니다.
+AIHub가 상대 앱의 대화 내용을 자동으로 읽거나 전송하지 않습니다. 연결 앱 목록은 기기 안에서만 사용합니다. Android 13·14·15 에뮬레이터에서 Pickle 항목에 별도 테스트 앱을 연결해 실행, 텍스트 수신, 응답 공유 및 저장을 확인했습니다. 실제 피클·Muse 앱 자체는 테스트하지 않았습니다. 실제 서비스의 공유 지원은 버전과 기기에 따라 다릅니다.
 
 ### 앱이 요청을 받지 않을 때
 
@@ -139,7 +139,7 @@ ChatGPT, Gemini, Claude, Codex는 기본 웹 주소가 있습니다. AI 관리�
 
 위 화면의 00 Share Receiver는 에뮬레이터 전용 수신 앱입니다. 배포 APK에는 포함되지 않습니다.
 
-[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52913196415)
+[Android 13·14·15 설치 및 프로젝트 전환 테스트](https://github.com/WaraGe/AIHub/actions/runs/52937569413)
 
 <a id="looks"></a>
 ## 화면과 아이콘
@@ -179,7 +179,7 @@ JDK 17, Gradle 8.9, Android SDK 35 환경에서 빌드합니다.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-0.10.0.apk
+apksigner verify --print-certs AIHub-1.0.0.apk
 ~~~
 
 </div>
