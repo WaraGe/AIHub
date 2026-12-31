@@ -430,8 +430,11 @@ try:
     click("텍스트 공유 지원 앱만")
     click("앱 이름 또는 패키지 검색")
     time.sleep(.7)
-    shell("input","text","testreceiver")
+    picker_query="testreceiver"
+    shell("input","text",picker_query)
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("00 Share Receiver",False)
+    assert role_field().get("text")==picker_query,"unexpected package search value"
     click("00 Share Receiver")
     click("공유 전용 · 바로 열기 불가",False)
     click("연결")
@@ -492,16 +495,25 @@ try:
     click("AI 관리")
     click("AI별 보충 초안")
     click("Pickle")
+    def check_draft(stage,expected):
+        value=role_field().get("text","")
+        print("Draft probe",stage,"length",len(value),"focused",role_field().get("focused"),
+              "query",picker_query in value,flush=True)
+        assert value==expected,stage
     click("보충 초안 편집")
     time.sleep(.8)
+    click("기본 · Pickle",False)
+    check_draft("supplement open","")
     shell("input","text","OnlyForFixture43")
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("OnlyForFixture43",False)
+    check_draft("supplement before resize","OnlyForFixture43")
     for size in ("1550x800","1280x1920"):
         shell("wm","size",size)
         time.sleep(1.2)
         assert shell("wm","size").strip().splitlines()[-1].split()[-1]==size
         click("OnlyForFixture43",False)
-        assert role_field().get("text")=="OnlyForFixture43"
+        check_draft("supplement "+size,"OnlyForFixture43")
     print("PASS unsaved supplement after landscape and portrait",flush=True)
     click("저장")
     click("AI별 보충 초안")
@@ -735,14 +747,18 @@ try:
     click("프로젝트 요약")
     click("요약 작성·편집")
     time.sleep(.8)
+    click("이전 작업 요약",False)
+    check_draft("brief open","")
     shell("input","text","Brief28")
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    click("Brief28",False)
+    check_draft("brief before resize","Brief28")
     for size in ("1550x800","1280x1920"):
         shell("wm","size",size)
         time.sleep(1.2)
         assert shell("wm","size").strip().splitlines()[-1].split()[-1]==size
         click("Brief28",False)
-        assert role_field().get("text")=="Brief28"
+        check_draft("brief "+size,"Brief28")
     print("PASS unsaved project brief after landscape and portrait",flush=True)
     click("저장")
     for include in [False,True]:

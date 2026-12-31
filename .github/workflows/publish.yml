@@ -39,4 +39,4 @@ jobs:
           done
 
 # Device-only fixes can recheck an existing signed package without rebuilding.
-# Last device recheck · resolve the dialog across interactive windows before resizing
+# Last device recheck · check exact editor contents before input and on both sides of rotation
