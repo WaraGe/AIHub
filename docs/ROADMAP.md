@@ -2,7 +2,11 @@
 
 ## 1.0 안정판 · 2026-12-31
 
-[1.0.0](https://github.com/WaraGe/AIHub/releases/tag/v1.0.0) 기준 커밋은 4eb4dab9다. [자동 검사 142개](https://github.com/WaraGe/AIHub/actions/runs/52937320820)와 [Android 13·14·15 검사 및 서명 확인](https://github.com/WaraGe/AIHub/actions/runs/52937569413)이 통과했다. 다음 점검은 이 커밋과 실행 52937569413 이후의 변경부터 확인한다. 안정판 패치는 보안 문제와 재현된 결함에 한정한다.
+[1.0.1](../notes/1.0.1.md) · 5251e2f9 · [자동 검사 147개](https://github.com/WaraGe/AIHub/actions/runs/52961099480)와 [Android 13·14·15 검사 및 게시](https://github.com/WaraGe/AIHub/actions/runs/52961403296)가 끝났다. 세 에뮬레이터에서 비교 화면 크기 변경과 강조 유지, 임시 작업과 잠금 복귀, 지연된 답변의 프로젝트 구분, PNG·PDF 전달을 확인했다. 긴 마침표 입력의 처리 시간은 로컬 Java에서 측정했다.
+
+[Android 여러 항목 공유](https://developer.android.com/reference/android/content/Intent#ACTION_SEND_MULTIPLE) 경계 검사에서는 기존 대기 글 0~5개에 새 글 1~6개를 보내고, 일부 본문을 공백으로 바꾼 뒤 ClipData의 한 항목을 다르게 설정했다. 잠금 여부와 49,999~50,001자 경계를 포함한 로컬 Java 모의 검사 9,219건에서 순서가 유지됐고 용량 초과 시 일부만 추가되지 않았다. 다음 실기기 검증은 [피클](https://play.google.com/store/apps/details?id=com.pickle.client)과 [Muse](https://about.fb.com/ko/news/2026/12/meta-muse-launch-in-korea/)의 공유 메뉴에서 실제 전달 형식과 잠금 복귀 순서를 확인하는 것이다.
+
+[1.0.0](https://github.com/WaraGe/AIHub/releases/tag/v1.0.0) 기준 커밋은 4eb4dab9다. [자동 검사 142개](https://github.com/WaraGe/AIHub/actions/runs/52937320820)와 [Android 13·14·15 검사 및 서명 확인](https://github.com/WaraGe/AIHub/actions/runs/52937569413)이 통과했다. 안정판 패치는 보안 문제와 재현된 결함에 한정한다.
 
 - [이전 실패](https://github.com/WaraGe/AIHub/actions/runs/52933287971)를 재현하려면 설치 앱에서 testreceiver를 검색해 00 Share Receiver를 Pickle에 연결한다. 답변을 공유받고 프로젝트를 전환한 뒤 기본 프로젝트의 보충 초안에 OnlyForFixture43을 입력한다. 창을 1550×800, 1280×1920 순으로 바꿔도 정확히 16자가 남아야 한다. 세 환경에서 통과했다. [입력란 식별자](https://developer.android.com/reference/android/view/inputmethod/EditorInfo#fieldId)와 [키보드 입력 재시작](https://developer.android.com/reference/android/view/inputmethod/InputMethodManager#restartInput(android.view.View))을 함께 검토했다.
 - 다음 수동 검사는 한글 조합 중 검색 취소 후 다른 프로젝트에서 편집하는 경우다. [조합 완료 순서에 관한 타 환경 보고](https://github.com/anomalyco/opentui/issues/942#issuecomment-5401388414)는 참고 자료다. AIHub에서 같은 증상은 확인되지 않았다.

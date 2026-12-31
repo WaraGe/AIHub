@@ -6,14 +6,14 @@
 
 <h3 align="center">Compare answers from multiple AI services in one project.</h3>
 
-**1.0.0 stable** · Unsaved per-AI drafts and project briefs survive rotation. App searches no longer leak into drafts. [Release notes](notes/1.0.0.md) · [Roadmap](docs/ROADMAP.md)
+**1.0.1 stable** · Fixed a delay when comparing replies containing long runs of periods. [Release notes](notes/1.0.1.md) · [Roadmap](docs/ROADMAP.md)
 
 [한국어](README.md) · **English**
 
 AIHub organizes prompts and replies on Android. Assign each service a role and send the first answer to another AI for review.
 
 <p align="center">
-  <a href="https://github.com/WaraGe/AIHub/releases/download/v1.0.0/AIHub-1.0.0.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-1.0.0-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/WaraGe/AIHub/releases/download/v1.0.1/AIHub-1.0.1.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download_APK-1.0.1-4845CB?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/WaraGe/AIHub/releases/latest"><img alt="최신 릴리스" src="https://img.shields.io/github/v/release/WaraGe/AIHub?style=for-the-badge&amp;label=Latest&amp;color=087B76"></a>
 </p>
 
@@ -104,7 +104,7 @@ Assign implementation to ChatGPT and review to Claude. Paste the first response 
 | :---: | :---: | :---: |
 | ![검색](docs/search.png) | ![테스트 앱 선택](docs/handoff.png) | ![테스트 응답](docs/reply.png) |
 
-00 Share Receiver is an emulator test app excluded from the release. [Android 13–15 emulator checks for 1.0.0](https://github.com/WaraGe/AIHub/actions/runs/52937569413)
+00 Share Receiver is an emulator test app excluded from the release. [Android 13–15 emulator checks for 1.0.1](https://github.com/WaraGe/AIHub/actions/runs/52961403296)
 
 <a id="looks"></a>
 
@@ -133,14 +133,14 @@ Use JDK 17, Gradle 8.9 and Android SDK 35.
 
 ~~~sh
 gradle :app:assembleRelease
-apksigner verify --print-certs AIHub-1.0.0.apk
+apksigner verify --print-certs AIHub-1.0.1.apk
 ~~~
 
 </div>
 
-AIHub-1.0.0.apk SHA-256
+AIHub-1.0.1.apk SHA-256
 
-`43cffb3dcc64fd6d72a5af1e4143b46cb56ca3a259baff5252cca43201739a95`
+`7a90a2ef5608d368ba2eda6270f7e861e035a68456cd6e04d9d57042274353f6`
 
 Signing certificate SHA-256
 
