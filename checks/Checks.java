@@ -53,6 +53,14 @@ public class Checks {
         check(ReplyDiff.changes("A","A\n").equals(java.util.Arrays.asList("  A","+ ")));
         check(ReplyDiff.changes("a\n".repeat(400),"b")==null);
         check(ReplyDiff.changes("a\n".repeat(399),"b")!=null);
+        String dots=".".repeat(49999);
+        java.util.List<ReplyDiff.Piece> longRun=ReplyDiff.parts(dots+"X");
+        check(longRun.size()==1 && longRun.get(0).key.equals(dots+"X"));
+        check(ReplyDiff.parts(dots+" ").get(0).to==49999);
+        java.util.List<ReplyDiff.Piece> mixed=ReplyDiff.parts("v1.0...beta... 다음。끝!");
+        check(mixed.size()==3 && mixed.get(0).key.equals("v1.0...beta..."));
+        check(mixed.get(0).to==14 && mixed.get(1).from==14 && mixed.get(1).to==18);
+        check(ReplyDiff.common(java.util.Arrays.asList("A... B","A... C")).equals(java.util.Collections.singleton("A...")));
         System.out.println(checks+" checks passed");
     }
 }

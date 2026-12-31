@@ -4,7 +4,8 @@ import java.util.*;
 import java.util.regex.*;
 
 final class ReplyDiff {
-    static final Pattern boundaries=Pattern.compile("[\\n。！？!?]+|[.]+(?=\\s|$)");
+    // Try each run of dots only once, even when no sentence break follows.
+    static final Pattern boundaries=Pattern.compile("[\\n。！？!?]+|(?<![.])[.]++(?=\\s|$)");
     static final class Piece {
         final int from,to;
         final String key;
