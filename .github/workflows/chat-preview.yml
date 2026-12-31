@@ -31,3 +31,18 @@ jobs:
         with:
           name: AIHub-chat-preview
           path: app/build/outputs/apk/debug/*.apk
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          script: bash checks/chat-preview.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chat-screen
+          path: |
+            home.png
+            setup.png
+            crash.txt

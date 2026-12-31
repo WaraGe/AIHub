@@ -1767,7 +1767,7 @@ public class MainActivity extends Activity {
         tint.setColors(dark?new int[]{0xdd34343b,0xcc101015}:new int[]{0xfaffffff,0xbbe7eaff});
         tint.setCornerRadius(dp(33));nav.setBackground(tint);nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
         Runnable reveal=()->bar.animate().translationY(0).alpha(1).setDuration(210).start();
-        if(Build.VERSION.SDK_INT>=31&&num("reduce")==0){
+        if((page!=0||toolbox)&&Build.VERSION.SDK_INT>=31&&num("reduce")==0){
             backdrop.setRenderEffect(RenderEffect.createBlurEffect(dp(13),dp(13),Shader.TileMode.CLAMP));
             bar.post(()->{
                 if(bar.getWidth()<8)return;
@@ -3331,8 +3331,8 @@ public class MainActivity extends Activity {
         if(id==num("icon"))return;
         PackageManager pm=getPackageManager();
         try{
-            pm.setComponentEnabledSetting(new ComponentName(this,getPackageName()+".Icon"+id),1,1);
-            for(int i=0;i<6;i++)if(i!=id)pm.setComponentEnabledSetting(new ComponentName(this,getPackageName()+".Icon"+i),2,1);
+            pm.setComponentEnabledSetting(new ComponentName(this,MainActivity.class.getPackage().getName()+".Icon"+id),1,1);
+            for(int i=0;i<6;i++)if(i!=id)pm.setComponentEnabledSetting(new ComponentName(this,MainActivity.class.getPackage().getName()+".Icon"+i),2,1);
             number("icon",id);show();
         }catch(RuntimeException e){toast(tr("아이콘 변경을 완료하지 못했습니다","Could not change icon"));}
     }
