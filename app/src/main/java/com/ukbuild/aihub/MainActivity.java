@@ -393,7 +393,12 @@ public class MainActivity extends Activity {
         private PendingEdit leaving,restoring;
         private PendingEdit closingSelection;
         DraftField(){super(MainActivity.this);}
+        // Small display changes can leave the dialog and the Activity alive.
+        private PendingEdit resizing;
+        private int screenW,screenH;
         void trackSelectionToolbar(){
+            android.content.res.Configuration config=getResources().getConfiguration();
+            screenW=config.screenWidthDp;screenH=config.screenHeightDp;
             setCustomSelectionActionModeCallback(new ActionMode.Callback(){
                 private boolean used;
                 public boolean onCreateActionMode(ActionMode mode,Menu menu){
@@ -401,7 +406,7 @@ public class MainActivity extends Activity {
                 }
                 public boolean onPrepareActionMode(ActionMode mode,Menu menu){return false;}
                 public boolean onActionItemClicked(ActionMode mode,MenuItem item){
-                    used=true;closingSelection=null;
+                    used=true;closingSelection=null;resizing=null;
                     return false;
                 }
                 public void onDestroyActionMode(ActionMode mode){
@@ -414,6 +419,35 @@ public class MainActivity extends Activity {
                         if(closingSelection==before)closingSelection=null;
                     },500);
                 }
+            });
+        }
+        @Override protected void onConfigurationChanged(android.content.res.Configuration config){
+            boolean changed=screenW!=0&&(screenW!=config.screenWidthDp||screenH!=config.screenHeightDp);
+            if(changed){
+                screenW=config.screenWidthDp;screenH=config.screenHeightDp;
+                PendingEdit saved=snapshot();
+                if(saved.start!=saved.end){
+                    resizing=saved;
+                    postDelayed(()->{if(resizing==saved)resizing=null;},500);
+                }
+            }
+            super.onConfigurationChanged(config);
+            if(changed)repairResize();
+        }
+        @Override protected void onSelectionChanged(int start,int end){
+            super.onSelectionChanged(start,end);
+            if(resizing==null)return;
+            if(start==end&&end==resizing.end)repairResize();
+            else if(start!=resizing.start||end!=resizing.end)resizing=null;
+        }
+        private void repairResize(){
+            PendingEdit saved=resizing;
+            if(saved==null)return;
+            postOnAnimation(()->{
+                if(resizing!=saved||!isAttachedToWindow()||!hasWindowFocus()||!isFocused())return;
+                if(getSelectionStart()!=saved.end||getSelectionEnd()!=saved.end)return;
+                resizing=null;
+                if(saved.text.contentEquals(getText()))setSelection(saved.start,saved.end);
             });
         }
         void restoreRange(PendingEdit saved){
@@ -432,11 +466,11 @@ public class MainActivity extends Activity {
             });
         }
         @Override public boolean onTouchEvent(MotionEvent event){
-            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){restoring=null;leaving=null;closingSelection=null;}
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){restoring=null;leaving=null;closingSelection=null;resizing=null;}
             return super.onTouchEvent(event);
         }
         @Override public boolean onKeyDown(int key,KeyEvent event){
-            restoring=null;leaving=null;closingSelection=null;
+            restoring=null;leaving=null;closingSelection=null;resizing=null;
             return super.onKeyDown(key,event);
         }
         // TextView may finish selection mode before the Activity is paused.
@@ -465,7 +499,7 @@ public class MainActivity extends Activity {
         @Override public void onWindowFocusChanged(boolean focused){
             if(!focused)rememberRange();
             super.onWindowFocusChanged(focused);
-            if(focused){leaving=null;scheduleRange();}
+            if(focused){leaving=null;scheduleRange();repairResize();}
         }
     }
     private static final class PendingEdit {

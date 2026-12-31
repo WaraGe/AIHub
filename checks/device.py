@@ -1229,6 +1229,8 @@ try:
         click("Unsaved99",False)
         assert reply_editor_text()=="Unsaved99"
         result=shell("am","instrument","-w","-e","mode","range","com.ukbuild.testreceiver/.PasteCheck")
+        dimensions=shell("wm","size").strip().splitlines()[-1].split()[-1]
+        assert dimensions==size,(dimensions,size)
         print("Post-dump range",size,result,flush=True)
         if size=="1200x1840":
             assert "trace=verified" in trace,trace

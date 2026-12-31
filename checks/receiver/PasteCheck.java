@@ -66,7 +66,7 @@ public final class PasteCheck extends Instrumentation {
                 while(SystemClock.uptimeMillis()<until){
                     SystemClock.sleep(100);
                     AccessibilityNodeInfo probe=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                    if(reply(probe)&&probe.getWindowId()!=oldWindow&&probe.refresh()&&reply(probe)){
+                    if(reply(probe)&&probe.refresh()&&reply(probe)){
                         result.putInt("newWindow",probe.getWindowId());
                         result.putString("firstRange",probe.getTextSelectionStart()+"-"+probe.getTextSelectionEnd());
                         break;
@@ -76,7 +76,8 @@ public final class PasteCheck extends Instrumentation {
                 AccessibilityNodeInfo after=ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
                 result.putString("events",events.toString());
                 stage="after";
-                if (!reply(after)||!after.refresh()||!reply(after)||after.getWindowId()==oldWindow) return;
+                if (!reply(after)||!after.refresh()||!reply(after)) return;
+                result.putInt("settledWindow",after.getWindowId());
                 stage="observed-"+after.getTextSelectionStart()+"-"+after.getTextSelectionEnd();
                 if(after.getTextSelectionStart()==2&&after.getTextSelectionEnd()==7) stage="verified";
                 return;
