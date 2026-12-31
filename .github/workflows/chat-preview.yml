@@ -1,0 +1,33 @@
+name: Local chat preview
+on:
+  push:
+    branches: ['feature/local-chat']
+    paths: ['checks/**', 'app/**', '*.gradle', 'bridge/**', '.github/workflows/chat-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: "!startsWith(github.event.head_commit.message, 'Device tests only:')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Test versions and URL validation
+        run: |
+          javac -d /tmp/checks app/src/main/java/com/ukbuild/aihub/{Version,Links,PromptForm,ProjectKeys,ReplyDiff}.java checks/Checks.java
+          java -cp /tmp/checks com.ukbuild.aihub.Checks
+      - run: python3 -m unittest discover -s bridge
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AIHub-chat-preview
+          path: app/build/outputs/apk/debug/*.apk

@@ -1,6 +1,7 @@
 package com.ukbuild.aihub;
 
 import android.app.*;
+import org.json.*;
 import android.os.*;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -29,7 +30,7 @@ public class MainActivity extends Activity {
         english=num("language")==2||(num("language")==0&&!Locale.getDefault().getLanguage().equals("ko"));
     themes=new String[]{tr("시스템 자동","System"),tr("라이트","Light"),tr("다크","Dark")};
     icons=new String[]{tr("오로라","Aurora"),tr("민트","Mint"),tr("라일락","Lilac"),tr("코랄","Coral"),tr("오션","Ocean"),tr("그래파이트","Graphite")};
-    tabs=new String[]{tr("작업","Work"),tr("AI 관리","Services"),tr("보관함","Library"),tr("설정","Settings")};
+    tabs=new String[]{tr("대화","Chat"),tr("AI 관리","Services"),tr("보관함","Library"),tr("설정","Settings")};
     modes=new String[]{tr("개별 요청","Individual"),tr("동일 질문 비교","Compare"),tr("역할 분담","Divide roles"),tr("순차 검토","Review in order"),tr("자유 협업","Collaborate")};
     koTasks="자유 요청\n코딩\n자료 조사\n문서 작성\n번역\n디자인\n데이터 분석\n오류 해결\n학습\n기획\n아이디어\n코드 검토\n일상 질문";enTasks="Free request\nCoding\nResearch\nWriting\nTranslation\nDesign\nData analysis\nTroubleshooting\nLearning\nPlanning\nIdeas\nCode review\nEveryday";defaults=tr(koTasks,enTasks);
     }
@@ -95,6 +96,7 @@ public class MainActivity extends Activity {
             if(b==null)receive(getIntent());
             return;
         }
+        if(refreshChat){refreshChat=false;redrawChat();}
         resumeAgentEditor();
         resumeDecisionEditor();
         if(b==null)receive(getIntent());
@@ -1641,7 +1643,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout nav=new LiquidTabs();glass(frame,nav,scroll);
         for(int i=0;i<tabs.length;i++){
-            int id=i;TextView t=action(tabs[i],()->{previousTab=dragOrigin>=0?dragOrigin:page;dragOrigin=-1;page=id;scroll=null;show();});
+            int id=i;TextView t=action(tabs[i],()->{previousTab=dragOrigin>=0?dragOrigin:page;dragOrigin=-1;page=id;toolbox=false;scroll=null;show();});
             t.setTextSize(12);t.setPadding(0,0,0,0);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setCompoundDrawables(null,tabIcon(i,i==page?accent:fg),null,null);
             t.setCompoundDrawablePadding(dp(2));
@@ -1649,6 +1651,8 @@ public class MainActivity extends Activity {
             t.setSelected(i==page);t.setBackground(water(shape(0,0)));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
             cell(nav,t);
         }
+        if(page==0&&!toolbox){renderChat(frame);return;}
+        if(page==0)button(tr("← 대화로 돌아가기","← Back to chat"),()->{toolbox=false;scroll=null;show();});
         root.addView(heading(page==0?"AIHub":tabs[page],31));
         if(page==0)work();else if(page==1)manage();else if(page==2)projects();else settings();
         setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
@@ -2238,6 +2242,150 @@ public class MainActivity extends Activity {
         String addition=local("useExtra"+i).equals("yes")?local("extraDraft"+i):"";
         return instruction()+tr("작업 유형: ","Task: ")+task()+tr("\n역할: ","\nRole: ")+role(i)+tr("\n협업 방식: ","\nMode: ")+mode()+"\n\n"+local("draft")+(addition.isEmpty()?"":tr("\n\n보충 요청: ","\n\nSupplement: ")+addition);
     }
+    private boolean toolbox, running, refreshChat;
+    private String notice="";
+    private String connection(){return local("chatHost");}
+    private JSONArray array(String raw){
+        try{return new JSONArray(raw);}catch(JSONException e){return new JSONArray();}
+    }
+    private void redrawChat(){
+        if(locked){refreshChat=true;return;}
+        if(page==0 && session==null && !toolbox){save();show();}
+    }
+    private void connectChat(){
+        if(running)return;
+        EditText field=privateEditor();
+        field.setSingleLine();field.setText(connection());field.setHint("pc.example.ts.net");
+        field.setTextColor(fg);field.setHintTextColor(dark?0xffaaaaaa:0xff666666);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);
+        box.addView(label(tr("PC에서 AIHub 연결 프로그램을 실행하고 표시된 기기 주소를 입력하세요. 선택한 모델과 최근 세 번의 대화가 이 PC로 전송됩니다.","Run the AIHub bridge on your PC. Enter its device address. Requests include selected models and up to three prior turns."),14));
+        box.addView(field);
+        display(dialog(tr("내 PC 연결","Connect PC")).setView(box)
+            .setNeutralButton(tr("설치 안내","Setup guide"),(d,i)->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/WaraGe/AIHub/blob/feature/local-chat/docs/LOCAL.md")));}catch(Exception e){toast("docs/LOCAL.md");}
+            })
+            .setPositiveButton(tr("모델 찾기","Find models"),(d,i)->{
+                String host=field.getText().toString().trim().toLowerCase(Locale.ROOT);
+                if(!host.matches("[a-z0-9-]+[.][a-z0-9-]+[.]ts[.]net")){toast(tr("기기 주소를 확인하세요","Check the device address"));return;}
+                runChat(host,true);
+            }).setNegativeButton(tr("취소","Cancel"),null).create());
+    }
+    private void chooseModels(String host,JSONArray models){
+        if(models.length()==0){toast(tr("PC에 설치된 로컬 모델이 없어요","Install a local model on your PC"));return;}
+        String[] list=new String[models.length()];boolean[] checked=new boolean[list.length];
+        for(int i=0;i<list.length;i++){list[i]=models.optString(i);checked[i]=i==0;}
+        display(dialog(tr("함께 답할 모델 · 최대 3개","Select up to 3 models"))
+            .setMultiChoiceItems(list,checked,(d,i,on)->checked[i]=on)
+            .setPositiveButton(tr("연결","Connect"),(d,n)->{
+                JSONArray chosen=new JSONArray();
+                for(int i=0;i<list.length;i++)if(checked[i])chosen.put(list[i]);
+                if(chosen.length()<1||chosen.length()>3){toast(tr("1~3개를 선택하세요","Choose 1 to 3"));return;}
+                if(!host.equals(connection()))local("chatLog","");
+                local("chatHost",host);local("chatModels",chosen.toString());notice="";show();
+            }).setNegativeButton(tr("취소","Cancel"),null).create());
+    }
+    private void runChat(String host,boolean discover){
+        if(running)return;
+        String origin=project(),log=local("chatLog"),q=local("draft");
+        JSONArray history=array(log);
+        JSONObject body=new JSONObject();
+        if(!discover){
+            if(q.trim().isEmpty()||q.length()>6000){toast(tr("질문을 1~6,000자로 입력하세요","Enter 1–6,000 characters"));return;}
+            JSONArray recent=new JSONArray();
+            for(int i=Math.max(0,history.length()-3);i<history.length();i++)recent.put(history.opt(i));
+            try{body.put("question",q).put("models",array(local("chatModels"))).put("history",recent);}
+            catch(JSONException e){return;}
+        }
+        running=true;notice=discover?tr("PC에서 모델을 찾고 있어요…","Finding models…"):tr("답변을 모아 정리하고 있어요…","Collecting and summarizing replies…");
+        show();
+        new Thread(()->{
+            JSONObject response;
+            try{response=LocalChat.call(host,discover?"models":"turn",body);}
+            catch(Exception e){response=null;}
+            final JSONObject result=response;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing())return;
+                running=false;notice="";
+                if(session!=null||!origin.equals(project())||!log.equals(local("chatLog"))){redrawChat();return;}
+                if(result==null)notice=tr("PC 연결 실패 · Tailscale과 연결 프로그램을 확인하세요.","Check Tailscale and the PC bridge.");
+                else if(discover){
+                    redrawChat();
+                    if(!locked&&foreground&&page==0&&result.optJSONArray("models")!=null)chooseModels(host,result.optJSONArray("models"));
+                    return;
+                }else if(result.optJSONObject("answers")==null||result.optJSONObject("answers").length()==0){
+                    notice=tr("답변을 받지 못했어요. PC에서 모델을 확인하세요.","No replies. Check your models.");
+                }else{
+                    history.put(result);
+                    while(history.length()>8)history.remove(0);
+                    local("chatLog",history.toString());
+                    if(prompt!=null&&prompt.getText().toString().equals(q)&&!toolbox)prompt.setText("");
+                    if(local("draft").equals(q))local("draft","");
+                }
+                redrawChat();
+            });
+        },"AIHubChat").start();
+    }
+    private void renderChat(FrameLayout frame){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        int inset=Math.max(dp(16),(getResources().getDisplayMetrics().widthPixels-dp(800))/2);
+        panel.setPadding(inset,dp(8),inset,dp(94));
+        frame.removeView(scroll);frame.addView(panel,0);
+        LinearLayout top=new LinearLayout(this);panel.addView(top);
+        TextView title=action(displayProject()+"  ⌄",()->{page=2;scroll=null;show();});
+        title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);title.setBackgroundColor(0);title.setTextSize(19);title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cell(top,title);
+        TextView menu=action("•••",()->display(dialog("AIHub").setItems(new String[]{
+            tr("PC 및 모델 변경","Change PC or models"),tr("대화 지우기","Clear chat"),tr("수동 공유 도구","Manual sharing tools"),tr("임시 작업","Temporary workspace")},(d,i)->{
+                if(i==0)connectChat();
+                if(i==1&&!running)confirm(tr("이 프로젝트의 자동 대화를 지울까요?","Clear this chat?"),()->local("chatLog",""));
+                if(i==2){toolbox=true;scroll=null;show();}
+                if(i==3&&!running)beginTemporary();
+            }).create()));
+        menu.setContentDescription(tr("대화 메뉴","Conversation menu"));top.addView(menu,dp(52),dp(48));
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        root.setPadding(0,dp(12),0,dp(16));
+        JSONArray history=array(local("chatLog"));
+        if(history.length()==0){
+            TextView mark=label("✦",43);mark.setTextColor(accent);root.addView(mark);
+            root.addView(heading(tr("무엇을 함께 해볼까요?","What shall we work on?"),26));
+            root.addView(label(connection().isEmpty()?tr("내 PC를 연결하면 여러 모델의 답변과 요약을 여기서 볼 수 있어요.","Connect your PC for replies and a summary."):tr("최근 8회가 저장되고 이전 3회를 참고해요.","Keeps 8 turns and uses the last 3 for context."),14));
+        }
+        for(int i=0;i<history.length();i++){
+            JSONObject turn=history.optJSONObject(i);if(turn==null)continue;
+            TextView question=label(turn.optString("question"),16);question.setBackground(shape(dark?0xff272c49:0xffebedff,0));
+            question.setTextIsSelectable(true);
+            LinearLayout.LayoutParams bubble=new LinearLayout.LayoutParams(-2,-2);bubble.gravity=Gravity.END;bubble.setMargins(dp(32),dp(20),0,dp(12));root.addView(question,bubble);
+            TextView badge=label(tr("✦   핵심 요약","✦   Summary"),14);badge.setTextColor(accent);root.addView(badge);
+            String summary=turn.optString("summary");
+            TextView answer=label(summary.isEmpty()?tr("요약 실패 · 아래에서 원문을 확인하세요.","Summary unavailable. Open replies below."):summary,16);
+            answer.setTextIsSelectable(true);answer.setLineSpacing(dp(4),1);root.addView(answer);
+            JSONObject replies=turn.optJSONObject("answers");
+            if(replies!=null)for(Iterator<String> it=replies.keys();it.hasNext();){
+                String name=it.next();TextView original=label(replies.optString(name),16);original.setTextIsSelectable(true);
+                original.setVisibility(summary.isEmpty()?View.VISIBLE:View.GONE);
+                TextView toggle=action(name+"   ⌄",()->original.setVisibility(original.getVisibility()==View.GONE?View.VISIBLE:View.GONE));
+                toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);toggle.setBackgroundColor(0);toggle.setTextColor(accent);root.addView(toggle);root.addView(original);
+            }
+            JSONArray failed=turn.optJSONArray("failed");
+            if(failed!=null&&failed.length()>0)root.addView(label(tr("응답 실패 · ","Failed · ")+failed,14));
+        }
+        if(!notice.isEmpty())root.addView(label(notice,14));
+        LinearLayout composer=new LinearLayout(this);composer.setOrientation(1);composer.setPadding(dp(8),dp(4),dp(8),dp(8));
+        composer.setBackground(shape(card,dark?0xff363640:0xffe2e4ed));panel.addView(composer);
+        prompt=privateEditor();prompt.setTextColor(fg);prompt.setHintTextColor(dark?0xffaaaabb:0xff636678);prompt.setBackgroundColor(0);
+        prompt.setHint(tr("메시지 입력","Message"));prompt.setText(local("draft"));prompt.setMaxLines(4);prompt.setMinHeight(dp(52));prompt.setPadding(dp(12),dp(8),dp(12),dp(8));watchDraft(prompt);
+        composer.addView(prompt);
+        LinearLayout controls=new LinearLayout(this);composer.addView(controls);
+        JSONArray models=array(local("chatModels"));ArrayList<String> names=new ArrayList<>();
+        for(int i=0;i<models.length();i++)names.add(models.optString(i));
+        TextView model=action(names.isEmpty()?tr("PC 연결","Connect PC"):android.text.TextUtils.join(" · ",names),this::connectChat);
+        model.setSingleLine();model.setEllipsize(android.text.TextUtils.TruncateAt.END);model.setBackgroundColor(0);model.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);model.setTextSize(14);cell(controls,model);
+        TextView send=action(running?"…":"↑",()->{if(connection().isEmpty())connectChat();else runChat(connection(),false);});
+        send.setTextSize(21);send.setContentDescription(tr("전송","Send"));send.setEnabled(!running);send.setTextColor(bg);send.setBackground(water(shape(accent,0)));controls.addView(send,dp(48),dp(48));
+        setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,target.getChildAt(0).getHeight()));
+    }
+
     void work(){
         root.addView(label(tr("기존 구독 사용  ·  유료 API 호출 없음","Existing subscriptions  ·  No API calls"),14));
         LinearLayout projectLine=row();
