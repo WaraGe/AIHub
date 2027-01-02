@@ -19,3 +19,18 @@ sleep 1
 adb exec-out screencap -p > setup.png
 adb shell uiautomator dump /sdcard/window.xml
 adb exec-out cat /sdcard/window.xml | grep -qi 'Find models'
+
+adb shell input keyevent 4
+sleep 1
+python3 - <<'PY'
+import re,subprocess,xml.etree.ElementTree as ET
+root=ET.parse("home.xml")
+button=next(n for n in root.iter("node") if n.get("text")=="Direct connection")
+a,b,c,d=map(int,re.findall(r"\d+",button.get("bounds")))
+subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
+PY
+sleep 1
+adb shell uiautomator dump /sdcard/window.xml
+adb exec-out cat /sdcard/window.xml > direct.xml
+grep -q 'OpenRouter' direct.xml
+grep -q 'Include paid.*checked="false"' direct.xml

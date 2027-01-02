@@ -2276,10 +2276,33 @@ public class MainActivity extends Activity {
         if(locked){refreshChat=true;return;}
         if(page==0 && session==null && !toolbox){save();show();}
     }
+    private String routerKey="";
+    private boolean listPaid;
+    private void directSetup(){
+        if(running)return;
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);
+        box.addView(label(tr("PC 없이 OpenRouter로 연결해요. 개인 키는 이 화면 세션에만 유지합니다. 새 키를 등록할 때는 새 프로젝트를 권장해요.","Use OpenRouter without a PC. Your key stays in memory only. Use a new project for another account."),14));
+        EditText keyField=privateEditor();
+        keyField.setSingleLine();keyField.setHint("OpenRouter API key");
+        keyField.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        keyField.setTextColor(fg);keyField.setHintTextColor(dark?0xffaaaabb:0xff636678);
+        box.addView(keyField);
+        CheckBox paid=new CheckBox(this);paid.setTextColor(fg);
+        paid.setText(tr("유료 GPT · Claude · Gemini도 표시 (별도 과금 가능)","Include paid GPT, Claude and Gemini models (may incur charges)"));
+        box.addView(paid);
+        display(dialog(tr("직접 연결","Direct connection")).setView(box)
+            .setPositiveButton(tr("모델 찾기","Find models"),(d,i)->{
+                String value=keyField.getText().toString().trim();keyField.setText("");
+                if(!value.matches("sk-or-[a-zA-Z0-9_-]{10,256}")){toast(tr("OpenRouter 키를 확인하세요","Check your OpenRouter key"));return;}
+                routerKey=value;listPaid=paid.isChecked();
+                runChat(RouterChat.HOST,true);
+            }).setNeutralButton(tr("키 지우기","Forget key"),(d,i)->{routerKey="";listPaid=false;})
+            .setNegativeButton(tr("취소","Cancel"),null).create());
+    }
     private void connectChat(){
         if(running)return;
         EditText field=privateEditor();
-        field.setSingleLine();field.setText(connection());field.setHint("pc.example.ts.net");
+        field.setSingleLine();field.setText(RouterChat.HOST.equals(connection())?"":connection());field.setHint("pc.example.ts.net");
         field.setTextColor(fg);field.setHintTextColor(dark?0xffaaaaaa:0xff666666);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),0,dp(20),0);
         box.addView(label(tr("PC에서 AIHub 연결 프로그램을 실행하고 표시된 기기 주소를 입력하세요. 선택한 모델과 최근 세 번의 대화가 이 PC로 전송됩니다.","Run the AIHub bridge on your PC. Enter its device address. Requests include selected models and up to three prior turns."),14));
@@ -2297,14 +2320,16 @@ public class MainActivity extends Activity {
     private void chooseModels(String host,JSONArray models){
         if(models.length()==0){toast(tr("PC에 설치된 로컬 모델이 없어요","Install a local model on your PC"));return;}
         String[] list=new String[models.length()];boolean[] checked=new boolean[list.length];
-        for(int i=0;i<list.length;i++){list[i]=models.optString(i);checked[i]=i==0&&!list[i].startsWith("Copilot / ");}
-        display(dialog(list[0].startsWith("Copilot / ")?tr("Copilot 클라우드 · 최대 3개","Copilot cloud · up to 3"):tr("함께 답할 모델 · 최대 3개","Select up to 3 models"))
+        for(int i=0;i<list.length;i++){list[i]=models.optString(i);checked[i]=!RouterChat.HOST.equals(host)&&i==0&&!list[i].startsWith("Copilot / ");}
+        display(dialog(RouterChat.HOST.equals(host)?tr("OpenRouter · 최대 3개","OpenRouter · up to 3"):list[0].startsWith("Copilot / ")?tr("Copilot 클라우드 · 최대 3개","Copilot cloud · up to 3"):tr("함께 답할 모델 · 최대 3개","Select up to 3 models"))
             .setMultiChoiceItems(list,checked,(d,i,on)->checked[i]=on)
             .setPositiveButton(tr("연결","Connect"),(d,n)->{
                 JSONArray chosen=new JSONArray();
                 for(int i=0;i<list.length;i++)if(checked[i])chosen.put(list[i]);
                 if(chosen.length()<1||chosen.length()>3){toast(tr("1~3개를 선택하세요","Choose 1 to 3"));return;}
-                if(!host.equals(connection()))local("chatLog","");
+                if(!host.equals(connection())&&!connection().isEmpty())local("savedLog/"+connection(),local("chatLog"));
+                if(!host.equals(connection()))local("chatLog",local("savedLog/"+host));
+                local("savedLog/"+host,"");
                 local("chatHost",host);local("chatModels",chosen.toString());notice="";show();
             }).setNegativeButton(tr("취소","Cancel"),null).create());
     }
@@ -2323,12 +2348,14 @@ public class MainActivity extends Activity {
         running=true;notice=discover?tr("PC에서 모델을 찾고 있어요…","Finding models…"):tr("답변을 모아 정리하고 있어요…","Collecting and summarizing replies…");
         show();
         pendingChat=new ChatRequest(origin,log,q,host,discover,body);
+        if(RouterChat.HOST.equals(host)){pendingChat.key=routerKey;pendingChat.paid=listPaid;}
         pendingChat.owner=this;
         new Thread(pendingChat,"AIHubChat").start();
     }
     private ChatRequest pendingChat;
     // Only the main looper attaches a screen and delivers a completed request.
     static final class ChatRequest implements Runnable {
+        String key="";boolean paid;
         final String origin,log,q,host;
         final boolean discover;
         final JSONObject body;
@@ -2341,7 +2368,7 @@ public class MainActivity extends Activity {
         }
         public void run(){
             JSONObject response;
-            try{response=LocalChat.call(host,discover?"models":"turn",body);}
+            try{response=RouterChat.HOST.equals(host)?(discover?RouterChat.catalog(paid):RouterChat.turn(key,body)):LocalChat.call(host,discover?"models":"turn",body);}
             catch(Exception e){response=null;}
             final JSONObject received=response;
             new Handler(Looper.getMainLooper()).post(()->{
@@ -2362,9 +2389,10 @@ public class MainActivity extends Activity {
         JSONArray history=array(log);
         running=false;notice="";
         if(session!=null||!origin.equals(project())||!log.equals(local("chatLog"))){redrawChat();return;}
-        if(result==null)notice=tr("PC 연결 실패 · Tailscale과 연결 프로그램을 확인하세요.","Check Tailscale and the PC bridge.");
+        if(result==null)notice=RouterChat.HOST.equals(host)?tr("OpenRouter 연결을 확인하세요","Check OpenRouter connection"):tr("PC 연결 실패 · Tailscale과 연결 프로그램을 확인하세요.","Check Tailscale and the PC bridge.");
         else if(discover){
             redrawChat();
+            if(RouterChat.HOST.equals(host)){routerKey=request.key;listPaid=request.paid;}
             if(!locked&&foreground&&page==0&&result.optJSONArray("models")!=null)chooseModels(host,result.optJSONArray("models"));
             return;
         }else if(result.optJSONObject("answers")==null||result.optJSONObject("answers").length()==0){
@@ -2396,13 +2424,16 @@ public class MainActivity extends Activity {
                 if(i==3&&!running)beginTemporary();
             }).create()));
         menu.setContentDescription(tr("대화 메뉴","Conversation menu"));top.addView(menu,dp(52),dp(48));
+        LinearLayout routes=new LinearLayout(this);panel.addView(routes);
+        cell(routes,action(tr("직접 연결","Direct connection"),this::directSetup));
+        cell(routes,action(tr("PC · 로컬 / Copilot","PC · Local / Copilot"),this::connectChat));
         panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         root.setPadding(0,dp(12),0,dp(16));
         JSONArray history=array(local("chatLog"));
         if(history.length()==0){
             TextView mark=label("✦",43);mark.setTextColor(accent);root.addView(mark);
             root.addView(heading(tr("무엇을 함께 해볼까요?","What shall we work on?"),26));
-            root.addView(label(connection().isEmpty()?tr("내 PC를 연결하면 여러 모델의 답변과 요약을 여기서 볼 수 있어요.","Connect your PC for replies and a summary."):tr("최근 8회가 저장되고 이전 3회를 참고해요.","Keeps 8 turns and uses the last 3 for context."),14));
+            root.addView(label(connection().isEmpty()?tr("직접 연결하거나 PC에서 모델을 선택하세요.","Connect directly or choose models on your PC."):tr("최근 8회가 저장되고 이전 3회를 참고해요.","Keeps 8 turns and uses the last 3 for context."),14));
         }
         for(int i=0;i<history.length();i++){
             JSONObject turn=history.optJSONObject(i);if(turn==null)continue;
@@ -2432,15 +2463,18 @@ public class MainActivity extends Activity {
         LinearLayout controls=new LinearLayout(this);composer.addView(controls);
         JSONArray models=array(local("chatModels"));ArrayList<String> names=new ArrayList<>();
         for(int i=0;i<models.length();i++)names.add(models.optString(i));
-        TextView model=action(names.isEmpty()?tr("PC 연결","Connect PC"):android.text.TextUtils.join(" · ",names),this::connectChat);
+        TextView model=action(names.isEmpty()?tr("PC 연결","Connect PC"):android.text.TextUtils.join(" · ",names),()->{if(RouterChat.HOST.equals(connection()))directSetup();else connectChat();});
         model.setSingleLine();model.setEllipsize(android.text.TextUtils.TruncateAt.END);model.setBackgroundColor(0);model.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);model.setTextSize(14);cell(controls,model);
         TextView send=action(running?"…":"↑",()->{if(connection().isEmpty()){connectChat();return;}
-            if(!models.optString(0).startsWith("Copilot / ")){runChat(connection(),false);return;}
+            boolean direct=RouterChat.HOST.equals(connection());
+            if(direct&&routerKey.isEmpty()){directSetup();return;}
+            if(!direct&&!models.optString(0).startsWith("Copilot / ")){runChat(connection(),false);return;}
             String origin=project(),host=connection(),draft=local("draft"),selection=local("chatModels");
-            display(dialog(tr("Copilot으로 전송","Send via Copilot"))
-                .setMessage(android.text.TextUtils.join("\\n",names)+"\\n\\n"+tr(
+            boolean costs=false;for(String name:names)if(!name.endsWith(":free"))costs=true;
+            display(dialog(direct?(costs?tr("유료 모델 전송 · 과금 가능","Paid models · charges may apply"):"OpenRouter · :free"):tr("Copilot으로 전송","Send via Copilot"))
+                .setMessage(android.text.TextUtils.join("\n",names)+"\n\n"+(direct?tr("OpenRouter에 질문과 최근 대화가 전달됩니다. 첫 성공 모델이 다른 답변도 요약합니다. 최대 "+(names.size()+1)+"회 요청합니다.","OpenRouter receives the prompt and recent context. The first successful model summarizes all replies. Up to "+(names.size()+1)+" requests."):tr(
                 "질문과 모델별 최근 대화가 클라우드로 전송됩니다. 첫 응답 성공 모델이 다른 답변도 받아 요약합니다. 요약 포함 최대 "+(names.size()+1)+"회 호출하며 Copilot 크레딧이 차감될 수 있어요.",
-                "Your question and recent context go to the cloud. The first successful model reviews the other answers. Up to "+(names.size()+1)+" calls including review may consume Copilot credits."))
+                "Your question and recent context go to the cloud. The first successful model reviews the other answers. Up to "+(names.size()+1)+" calls including review may consume Copilot credits.")))
                 .setNegativeButton(tr("취소","Cancel"),null)
                 .setPositiveButton(tr("전송","Send"),(d,i)->{
                     if(!locked&&session==null&&origin.equals(project())&&host.equals(connection())&&draft.equals(local("draft"))&&selection.equals(local("chatModels")))runChat(host,false);
