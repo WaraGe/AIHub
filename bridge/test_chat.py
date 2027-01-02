@@ -33,3 +33,26 @@ class ChatTest(unittest.TestCase):
             result = bridge.turn(dict(question="hello",models=["x"],history=[]))
             self.assertEqual(result["answers"],{"x":"reply"})
             self.assertEqual(result["summary"],"")
+
+class CloudTest(unittest.TestCase):
+    def test_cloud(self):
+        ids = {"Copilot / " + x:x for x in ["gpt-a","claude-b","gemini-c"]}
+        calls=[]
+        def run(args, **opts):
+            calls.append(args[1])
+            self.assertNotIn("private", str(args))
+            self.assertIn(b"private",opts["input"])
+            self.assertFalse(opts.get("shell"))
+            self.assertEqual(opts["env"]["COPILOT_ALLOW_ALL"],"false")
+            if args[1]=="--model=claude-b":
+                raise bridge.subprocess.TimeoutExpired("copilot",110)
+            return bridge.subprocess.CompletedProcess(args,0,stdout=args[1].encode())
+        with patch.object(bridge,"cloud",ids), patch.object(bridge,"cli","test"), patch.object(bridge.subprocess,"run",run):
+            data=dict(question="private",models=list(ids),history=[])
+            result=bridge.turn(data)
+            self.assertEqual(result["failed"],["Copilot / claude-b"])
+            self.assertEqual(len(result["answers"]),2)
+            self.assertEqual(result["summary"],"--model=gpt-a")
+            self.assertEqual(len(calls),4)
+            with self.assertRaises(ValueError):
+                bridge.turn(dict(data,models=["other"]))

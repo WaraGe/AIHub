@@ -2297,8 +2297,8 @@ public class MainActivity extends Activity {
     private void chooseModels(String host,JSONArray models){
         if(models.length()==0){toast(tr("PC에 설치된 로컬 모델이 없어요","Install a local model on your PC"));return;}
         String[] list=new String[models.length()];boolean[] checked=new boolean[list.length];
-        for(int i=0;i<list.length;i++){list[i]=models.optString(i);checked[i]=i==0;}
-        display(dialog(tr("함께 답할 모델 · 최대 3개","Select up to 3 models"))
+        for(int i=0;i<list.length;i++){list[i]=models.optString(i);checked[i]=i==0&&!list[i].startsWith("Copilot / ");}
+        display(dialog(list[0].startsWith("Copilot / ")?tr("Copilot 클라우드 · 최대 3개","Copilot cloud · up to 3"):tr("함께 답할 모델 · 최대 3개","Select up to 3 models"))
             .setMultiChoiceItems(list,checked,(d,i,on)->checked[i]=on)
             .setPositiveButton(tr("연결","Connect"),(d,n)->{
                 JSONArray chosen=new JSONArray();
@@ -2434,7 +2434,17 @@ public class MainActivity extends Activity {
         for(int i=0;i<models.length();i++)names.add(models.optString(i));
         TextView model=action(names.isEmpty()?tr("PC 연결","Connect PC"):android.text.TextUtils.join(" · ",names),this::connectChat);
         model.setSingleLine();model.setEllipsize(android.text.TextUtils.TruncateAt.END);model.setBackgroundColor(0);model.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);model.setTextSize(14);cell(controls,model);
-        TextView send=action(running?"…":"↑",()->{if(connection().isEmpty())connectChat();else runChat(connection(),false);});
+        TextView send=action(running?"…":"↑",()->{if(connection().isEmpty()){connectChat();return;}
+            if(!models.optString(0).startsWith("Copilot / ")){runChat(connection(),false);return;}
+            String origin=project(),host=connection(),draft=local("draft"),selection=local("chatModels");
+            display(dialog(tr("Copilot으로 전송","Send via Copilot"))
+                .setMessage(android.text.TextUtils.join("\\n",names)+"\\n\\n"+tr(
+                "질문과 모델별 최근 대화가 클라우드로 전송됩니다. 첫 응답 성공 모델이 다른 답변도 받아 요약합니다. 요약 포함 최대 "+(names.size()+1)+"회 호출하며 Copilot 크레딧이 차감될 수 있어요.",
+                "Your question and recent context go to the cloud. The first successful model reviews the other answers. Up to "+(names.size()+1)+" calls including review may consume Copilot credits."))
+                .setNegativeButton(tr("취소","Cancel"),null)
+                .setPositiveButton(tr("전송","Send"),(d,i)->{
+                    if(!locked&&session==null&&origin.equals(project())&&host.equals(connection())&&draft.equals(local("draft"))&&selection.equals(local("chatModels")))runChat(host,false);
+                }).create());});
         send.setTextSize(21);send.setContentDescription(tr("전송","Send"));send.setEnabled(!running);send.setTextColor(bg);send.setBackground(water(shape(accent,0)));controls.addView(send,dp(48),dp(48));
         setContentView(frame);ScrollView target=scroll;target.post(()->target.scrollTo(0,target.getChildAt(0).getHeight()));
     }
