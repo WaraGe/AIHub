@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.ukbuild.aihub'; compileSdk 35
- defaultConfig { applicationId 'com.ukbuild.aihub'; minSdk 28; targetSdk 35; versionCode 96; versionName '1.1.0-preview' }
+ defaultConfig { applicationId 'com.ukbuild.aihub'; minSdk 28; targetSdk 35; versionCode 97; versionName '1.1.1-preview' }
  buildTypes { debug { applicationIdSuffix '.preview' } }
 }

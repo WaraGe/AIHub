@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
         }
         if(getLastNonConfigurationInstance() instanceof Retained){
             Retained state=(Retained)getLastNonConfigurationInstance();
+            pendingChat=state.chat;running=pendingChat!=null;notice=state.chatNotice;
             waitingShare=state.waitingShare;waitingResult=state.waitingResult;resultKind=state.resultKind;resultCode=state.resultCode;
             session=state.session;ownToken=state.token;ownTimestamp=state.copiedAt;resumeCompare=state.comparison;
             if(state.queued!=null)pendingTexts.addAll(state.queued);
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
             if(b==null)receive(getIntent());
             return;
         }
+        deliverChat();
         if(refreshChat){refreshChat=false;redrawChat();}
         resumeAgentEditor();
         resumeDecisionEditor();
@@ -216,9 +218,10 @@ public class MainActivity extends Activity {
             Intent pending=waitingShare;waitingShare=null;receive(pending);
         }else if(incoming==null&&resumeCompare!=null)restoreComparison();
     }
-    @Override protected void onStart(){super.onStart();foreground=true;attachFileRead();}
+    @Override protected void onStart(){super.onStart();foreground=true;attachFileRead();deliverChat();}
     @Override protected void onStop(){
         foreground=false;
+        if(pendingChat!=null)pendingChat.owner=null;
         if(fileRead!=null)fileRead.owner=null;
         if(!isChangingConfigurations())cover();
         super.onStop();
@@ -1384,7 +1387,7 @@ public class MainActivity extends Activity {
     LinearLayout row(){LinearLayout l=new LinearLayout(this);root.addView(l);return l;}
     void cell(LinearLayout l,View v){
         LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(0,-2,1);
-        if(l instanceof LiquidTabs)a.setMargins(dp(2),0,dp(2),0);
+        if(l instanceof LiquidTabs)a.setMargins(0,0,0,0);
         else {a.setMargins(0,dp(4),0,dp(4));a.setMarginStart(l.getChildCount()==0?0:dp(8));}
         l.addView(v,a);
     }
@@ -1494,6 +1497,8 @@ public class MainActivity extends Activity {
     Comparison resumeCompare;
     java.util.function.Supplier<Comparison> captureComparison;
     static final class Retained {
+        ChatRequest chat;
+        String chatNotice;
         Comparison comparison;
         PendingEdit edit;
         AgentEdit agentEdit;
@@ -1512,6 +1517,8 @@ public class MainActivity extends Activity {
     public Object onRetainNonConfigurationInstance(){
         save();
         Retained state=new Retained();
+        state.chat=pendingChat;state.chatNotice=notice;
+        if(pendingChat!=null)pendingChat.owner=null;
         state.session=session;state.token=ownToken;state.copiedAt=ownTimestamp;
         state.waitingShare=waitingShare;state.waitingResult=waitingResult;state.resultKind=resultKind;state.resultCode=resultCode;
         state.comparison=captureComparison!=null?captureComparison.get():resumeCompare;
@@ -1645,10 +1652,10 @@ public class MainActivity extends Activity {
         for(int i=0;i<tabs.length;i++){
             int id=i;TextView t=action(tabs[i],()->{previousTab=dragOrigin>=0?dragOrigin:page;dragOrigin=-1;page=id;toolbox=false;scroll=null;show();});
             t.setTextSize(12);t.setPadding(0,0,0,0);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setCompoundDrawables(null,tabIcon(i,i==page?accent:fg),null,null);
+            t.setCompoundDrawables(null,tabIcon(i,i==page?fg:(fg&0xffffff)|0x8c000000),null,null);
             t.setCompoundDrawablePadding(dp(2));
-            if(i!=page)t.setTextColor(fg);
-            t.setSelected(i==page);t.setBackground(water(shape(0,0)));if(i==page){t.setTextColor(accent);t.setTypeface(Typeface.DEFAULT_BOLD);}
+            if(i!=page)t.setTextColor((fg&0xffffff)|0x8c000000);
+            t.setSelected(i==page);t.setBackground(water(shape(0,0)));if(i==page){t.setTextColor(fg);t.setTypeface(Typeface.DEFAULT_BOLD);}
             cell(nav,t);
         }
         if(page==0&&!toolbox){renderChat(frame);return;}
@@ -1693,15 +1700,28 @@ public class MainActivity extends Activity {
     final class LiquidTabs extends LinearLayout {
         final int selected=MainActivity.this.page;
         final boolean motion=num("reduce")==0 && android.animation.ValueAnimator.areAnimatorsEnabled();
-        final GradientDrawable lens=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            dark?new int[]{0x886777c6,0x48364491,0x664960aa}:new int[]{0xfaffffff,0xbcd4dcff,0xdde7edff});
+        float pointerX,pointerY,energy;
+        android.animation.ValueAnimator pressure;
+        @Override public boolean dispatchTouchEvent(MotionEvent event){
+            int action=event.getActionMasked();
+            pointerX=event.getX();pointerY=event.getY();
+            if(motion&&(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)){
+                if(pressure!=null)pressure.cancel();
+                boolean press=action==MotionEvent.ACTION_DOWN;
+                pressure=android.animation.ValueAnimator.ofFloat(energy,press?1f:0f);
+                pressure.setDuration(press?90:140);
+                pressure.addUpdateListener(v->{energy=(float)v.getAnimatedValue();invalidate();});
+                pressure.start();
+            }
+            invalidate();
+            return super.dispatchTouchEvent(event);
+        }
         float position,downX;
         boolean dragging;
         android.animation.ValueAnimator travel;
         LiquidTabs(){
             super(MainActivity.this);
-            lens.setStroke(dp(1),dark?0x77ffffff:0xffffffff);
-            lens.setCornerRadius(dp(28));
+
             position=motion && previousTab>=0?previousTab:selected;
             previousTab=-1;
             if(position!=selected)settle();
@@ -1710,7 +1730,7 @@ public class MainActivity extends Activity {
             if(travel!=null)travel.cancel();
             if(!motion){position=selected;invalidate();return;}
             travel=android.animation.ValueAnimator.ofFloat(position,selected);
-            travel.setDuration(310);
+            travel.setDuration(140);
             travel.setInterpolator(new android.view.animation.OvershootInterpolator(.72f));
             travel.addUpdateListener(a->{position=(float)a.getAnimatedValue();invalidate();});
             travel.start();
@@ -1724,10 +1744,15 @@ public class MainActivity extends Activity {
         @Override protected void dispatchDraw(Canvas c){
             float index=getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?getChildCount()-1-position:position;
             float cx=getPaddingLeft()+unit()*(index+.5f);
-            float half=unit()*.5f-dp(2)+(dragging && motion?dp(5):0);
-            int inset=dp(dragging && motion?3:6);
-            lens.setBounds(Math.round(cx-half),inset,Math.round(cx+half),getHeight()-inset);
-            lens.draw(c);super.dispatchDraw(c);
+            float scale=1f+.07f*energy;
+            float half=unit()*.5f*scale;
+            float inset=Math.max(0,(getHeight()-(getHeight()-dp(8))*scale)*.5f);
+            cx=Math.max(half,Math.min(getWidth()-half,cx));
+            CrystalGlass.draw(c,0,0,getWidth(),getHeight(),dp(28),dark?0xff101010:0xfff2f2f2,
+                CrystalGlass.fallbackFill(dark,0),.72f,0f,dark?216:224,pointerX,pointerY,energy,dark);
+            CrystalGlass.draw(c,cx-half,inset,cx+half,getHeight()-inset,dp(24)*scale,dark?0xff2e2e2e:0xffd8d8d8,
+                CrystalGlass.fallbackFill(dark,1),.88f,.36f,dark?232:230,pointerX,pointerY,energy,dark);
+            super.dispatchDraw(c);
         }
         @Override public boolean onInterceptTouchEvent(MotionEvent e){
             if(e.getActionMasked()==MotionEvent.ACTION_DOWN)downX=e.getX();
@@ -1751,27 +1776,26 @@ public class MainActivity extends Activity {
             return true;
         }
         @Override protected void onDetachedFromWindow(){
+            if(pressure!=null)pressure.cancel();
             if(travel!=null)travel.cancel();
             super.onDetachedFromWindow();
         }
     }
     void glass(FrameLayout frame,LinearLayout nav,ScrollView source){
         FrameLayout bar=new FrameLayout(this);
-        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,dp(66),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-        lp.setMargins(dp(16),0,dp(16),dp(14));
-        GradientDrawable base=shape(bg,0);base.setCornerRadius(dp(33));bar.setBackground(base);bar.setClipToOutline(true);bar.setElevation(dp(6));
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,dp(56),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        lp.setMargins(dp(16),0,dp(16),dp(16));
+        GradientDrawable base=shape(bg,0);base.setCornerRadius(dp(28));bar.setBackground(base);bar.setClipToOutline(true);bar.setElevation(dp(6));
         frame.addView(bar,lp);
         ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.FIT_XY);
         bar.addView(backdrop);
-        GradientDrawable tint=shape(dark?0xcc141419:0xccffffff,dark?0x55ffffff:0xffdedfea);
-        tint.setColors(dark?new int[]{0xdd34343b,0xcc101015}:new int[]{0xfaffffff,0xbbe7eaff});
-        tint.setCornerRadius(dp(33));nav.setBackground(tint);nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
+        nav.setPadding(dp(4),dp(4),dp(4),dp(4));bar.addView(nav);
         Runnable reveal=()->bar.animate().translationY(0).alpha(1).setDuration(210).start();
         if((page!=0||toolbox)&&Build.VERSION.SDK_INT>=31&&num("reduce")==0){
             backdrop.setRenderEffect(RenderEffect.createBlurEffect(dp(13),dp(13),Shader.TileMode.CLAMP));
             bar.post(()->{
                 if(bar.getWidth()<8)return;
-                Bitmap image=Bitmap.createBitmap(bar.getWidth()/6,dp(66)/6,Bitmap.Config.ARGB_8888);
+                Bitmap image=Bitmap.createBitmap(bar.getWidth()/6,dp(56)/6,Bitmap.Config.ARGB_8888);
                 Canvas canvas=new Canvas(image);
                 Runnable paint=()->{
                     image.eraseColor(bg);canvas.save();canvas.scale(1f/6,1f/6);
@@ -2298,32 +2322,61 @@ public class MainActivity extends Activity {
         }
         running=true;notice=discover?tr("PC에서 모델을 찾고 있어요…","Finding models…"):tr("답변을 모아 정리하고 있어요…","Collecting and summarizing replies…");
         show();
-        new Thread(()->{
+        pendingChat=new ChatRequest(origin,log,q,host,discover,body);
+        pendingChat.owner=this;
+        new Thread(pendingChat,"AIHubChat").start();
+    }
+    private ChatRequest pendingChat;
+    // Only the main looper attaches a screen and delivers a completed request.
+    static final class ChatRequest implements Runnable {
+        final String origin,log,q,host;
+        final boolean discover;
+        final JSONObject body;
+        MainActivity owner;
+        boolean ready;
+        JSONObject result;
+        ChatRequest(String origin,String log,String q,String host,boolean discover,JSONObject body){
+            this.origin=origin;this.log=log;this.q=q;this.host=host;
+            this.discover=discover;this.body=body;
+        }
+        public void run(){
             JSONObject response;
             try{response=LocalChat.call(host,discover?"models":"turn",body);}
             catch(Exception e){response=null;}
-            final JSONObject result=response;
-            runOnUiThread(()->{
-                if(isDestroyed()||isFinishing())return;
-                running=false;notice="";
-                if(session!=null||!origin.equals(project())||!log.equals(local("chatLog"))){redrawChat();return;}
-                if(result==null)notice=tr("PC 연결 실패 · Tailscale과 연결 프로그램을 확인하세요.","Check Tailscale and the PC bridge.");
-                else if(discover){
-                    redrawChat();
-                    if(!locked&&foreground&&page==0&&result.optJSONArray("models")!=null)chooseModels(host,result.optJSONArray("models"));
-                    return;
-                }else if(result.optJSONObject("answers")==null||result.optJSONObject("answers").length()==0){
-                    notice=tr("답변을 받지 못했어요. PC에서 모델을 확인하세요.","No replies. Check your models.");
-                }else{
-                    history.put(result);
-                    while(history.length()>8)history.remove(0);
-                    local("chatLog",history.toString());
-                    if(prompt!=null&&prompt.getText().toString().equals(q)&&!toolbox)prompt.setText("");
-                    if(local("draft").equals(q))local("draft","");
-                }
-                redrawChat();
+            final JSONObject received=response;
+            new Handler(Looper.getMainLooper()).post(()->{
+                result=received;ready=true;
+                if(owner!=null)owner.deliverChat();
             });
-        },"AIHubChat").start();
+        }
+    }
+    private void deliverChat(){
+        ChatRequest request=pendingChat;
+        if(request==null||!foreground||locked||isFinishing()||isDestroyed())return;
+        request.owner=this;
+        if(!request.ready)return;
+        request.owner=null;pendingChat=null;
+        String origin=request.origin,log=request.log,q=request.q,host=request.host;
+        boolean discover=request.discover;
+        JSONObject result=request.result;
+        JSONArray history=array(log);
+        running=false;notice="";
+        if(session!=null||!origin.equals(project())||!log.equals(local("chatLog"))){redrawChat();return;}
+        if(result==null)notice=tr("PC 연결 실패 · Tailscale과 연결 프로그램을 확인하세요.","Check Tailscale and the PC bridge.");
+        else if(discover){
+            redrawChat();
+            if(!locked&&foreground&&page==0&&result.optJSONArray("models")!=null)chooseModels(host,result.optJSONArray("models"));
+            return;
+        }else if(result.optJSONObject("answers")==null||result.optJSONObject("answers").length()==0){
+            notice=tr("답변을 받지 못했어요. PC에서 모델을 확인하세요.","No replies. Check your models.");
+        }else{
+            history.put(result);
+            while(history.length()>8)history.remove(0);
+            local("chatLog",history.toString());
+            if(prompt!=null&&prompt.getText().toString().equals(q)&&!toolbox)prompt.setText("");
+            if(local("draft").equals(q))local("draft","");
+        }
+        redrawChat();
     }
     private void renderChat(FrameLayout frame){
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);

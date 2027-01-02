@@ -31,13 +31,20 @@ jobs:
         with:
           name: AIHub-chat-preview
           path: app/build/outputs/apk/debug/*.apk
+      - name: Build separate rotation fixture after archiving real APK
+        run: |
+          cp checks/LocalChat.fixture app/src/main/java/com/ukbuild/aihub/LocalChat.java
+          gradle :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk rotation.apk
+          git restore app/src/main/java/com/ukbuild/aihub/LocalChat.java
+          gradle :app:assembleDebug
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
           arch: x86_64
           target: default
-          script: bash checks/chat-preview.sh
+          script: bash checks/chat-preview.sh && bash checks/rotation.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -46,3 +53,4 @@ jobs:
             home.png
             setup.png
             crash.txt
+            rotated.png

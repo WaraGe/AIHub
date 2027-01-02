@@ -1,0 +1,12 @@
+package com.ukbuild.aihub;
+import org.json.JSONObject;
+final class LocalChat {
+    static int calls;
+    static JSONObject call(String host,String path,JSONObject request) throws Exception {
+        android.util.Log.i("AIHubProbe","sent-once");
+        int id=++calls;
+        Thread.sleep(6500);
+        return new JSONObject().put("question",request.getString("question"))
+            .put("answers",new JSONObject().put("test","reply")).put("summary","RotationOK-"+id);
+    }
+}
